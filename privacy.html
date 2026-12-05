@@ -110,15 +110,15 @@ td{padding:6px 0;border-bottom:1px dotted var(--line)}
 "use strict";
 /* ===== 確定後に記入する項目（空欄のまま公開しない） ===== */
 const POLICY = {
-  draft: true,
+  draft: false,
   company: "株式会社Eddie",
   address: "大阪府大阪市北区天神橋2-3-19 6F",
-  representative: "",
+  representative: "代表取締役 中田友弥",
   hosting: "GitHub Pages（GitHub, Inc.・米国）",
-  retention: "",        // 例：5年間
-  fee: "",              // 例：無料
+  retention: "2年間",
+  fee: "無料",
   contact: "電話 06-7713-3010／Lucia 公式LINE",
-  established: "",      // 例：2027年1月1日
+  established: "2026年12月5日",
 };
 document.getElementById("draft").hidden = !POLICY.draft;
 document.querySelectorAll("[data-k]").forEach(el => {
