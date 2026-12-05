@@ -544,7 +544,7 @@ async function customer(id) {
           <div><b>${fmtD(k.visit_date)}</b>　${esc(k.menu_name || "")}<span class="m">｜${esc(k.store)}｜${esc(k.staff || "")}</span></div>
           ${Object.entries(k.details || {}).length ? `<table class="kv">${Object.entries(k.details).map(([a, b]) => `<tr><th>${esc(a)}</th><td>${esc(b)}</td></tr>`).join("")}</table>` : ""}
           ${k.note ? `<p style="margin:6px 0;font-size:14px;white-space:pre-wrap">${esc(k.note)}</p>` : ""}
-          <div class="photos">${k.photos.map(p => `<button class="photo" data-p="${p.id}"><span class="k">${PHOTO_KIND[p.kind]}</span>表示</button>`).join("")}</div>
+          <div class="photos">${k.photos.map(p => `<button class="photo" data-p="${p.id}" data-kind="${p.kind}" data-store="${k.store_id}"><span class="k">${PHOTO_KIND[p.kind]}</span>表示</button>`).join("")}</div>
           <div class="toolbar" style="margin-top:8px">
             <button class="btn sm" data-sketch>✎ 手書きメモ</button>
             <label class="btn ghost sm" style="cursor:pointer">ビフォー写真<input type="file" accept="image/*" capture="environment" hidden data-up="before"></label>
@@ -556,7 +556,7 @@ async function customer(id) {
   $("#bk").onclick = () => { nav(); custView(); };
   $("#newK").onclick = () => karteForm(c, null);
   V().querySelectorAll("[data-cs]").forEach(b => b.onclick = () => { view.tab = "list"; root.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-selected", x.dataset.tab === "list")); detail(b.dataset.cs); });
-  V().querySelectorAll("[data-p]").forEach(b => b.onclick = () => showPhoto(b.dataset.p));
+  V().querySelectorAll("[data-p]").forEach(b => b.onclick = () => showPhoto(b.dataset.p, b.dataset.store, b.dataset.kind, () => customer(id)));
   V().querySelectorAll(".karte").forEach(el => {
     const k = c.karte.find(x => x.id === el.dataset.k);
     el.querySelector("[data-edit]").onclick = () => karteForm(c, k);
@@ -638,10 +638,21 @@ async function karteHistory(id) {
   } catch (e) { alertMsg(e.message); }
 }
 
-async function showPhoto(id) {
+async function showPhoto(id, storeId, kind, onDeleted) {
+  // 削除は店長以上（担当店舗）のみ。画面にも店長以上にだけボタンを出す
+  const canDelete = !!(ctx.stores.find(s => s.id === storeId) || {}).manager;
+  const label = kind === "sketch" ? "手書きメモ" : "写真";
   $("#dlgBody").innerHTML = `<div class="empty">読み込み中…</div>`; dlg.showModal();
-  try { const src = await rpc("staff_get_photo", { p_id: id }); $("#dlgBody").innerHTML = `<img alt="施術写真" src="${src.startsWith("data:image/") ? src : ""}">`; }
-  catch (e) { $("#dlgBody").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  try {
+    const src = await rpc("staff_get_photo", { p_id: id });
+    $("#dlgBody").innerHTML = `<img alt="${label}" src="${src.startsWith("data:image/") ? src : ""}">
+      ${canDelete ? `<div class="toolbar" style="justify-content:flex-start;margin-top:10px"><button class="btn warn sm" id="phDel">この${label}を削除</button><span class="m" id="phMsg"></span></div>` : ""}`;
+    if (canDelete) $("#phDel").onclick = async () => {
+      if (!confirm(`この${label}を削除します。元に戻せません。よろしいですか？`)) return;
+      try { await rpc("staff_delete_photo", { p_id: id }); dlg.close(); onDeleted && onDeleted(); }
+      catch (e) { $("#phMsg").textContent = e.message; }
+    };
+  } catch (e) { $("#dlgBody").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
 
 // 端末内で縮小してから送信（長辺1600px・JPEG）。位置情報などのExif情報もここで消える
