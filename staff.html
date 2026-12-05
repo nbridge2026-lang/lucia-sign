@@ -98,6 +98,11 @@ dialog{border:none;border-radius:14px;padding:0;max-width:min(92vw,900px)}
 dialog::backdrop{background:rgba(40,35,30,.55)}
 dialog .in{padding:16px}
 dialog img{max-width:100%;max-height:75vh;display:block;margin:0 auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:40px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:#fff;font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.kf{margin-top:12px}
+.kf .kl{font-size:12.5px;color:var(--sub);margin-bottom:4px}
 /* 手書きメモ */
 .sk{position:fixed;inset:0;z-index:50;background:#F4EEE5;display:flex;flex-direction:column}
 .sk .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:10px 12px;background:#fff;border-bottom:1px solid var(--line)}
@@ -105,8 +110,8 @@ dialog img{max-width:100%;max-height:75vh;display:block;margin:0 auto}
 .sk .sw{width:34px;height:34px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer}
 .sk .sw[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
 .sk .tool[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
-.sk .stage{flex:1;display:flex;align-items:center;justify-content:center;padding:12px;overflow:hidden}
-.sk .pad{position:relative;width:min(100%,calc((100vh - 140px)*2.3));aspect-ratio:2.3/1;background:#fff;border-radius:12px;box-shadow:0 2px 14px rgba(0,0,0,.08);touch-action:none}
+.sk .stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px;overflow:hidden}
+.sk .pad{position:relative;background:#fff;border-radius:12px;box-shadow:0 2px 14px rgba(0,0,0,.08);touch-action:none}
 .sk canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:12px;touch-action:none}
 .sk .hint{font-size:12px;color:var(--sub);text-align:center;padding:0 0 10px}
 @media (max-width:600px){.row{grid-template-columns:1fr}.sheet{padding:18px}}
@@ -502,8 +507,23 @@ async function loadCust() {
   } catch (e) { L.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
 
-const KFIELDS = [["オフ", "", ["無", "有（当店）", "有（他店）"]], ["商材", "使用商材（例：フラットラッシュ）"], ["カール・デザイン", "例：Cカール／ナチュラル"],
-  ["長さ・太さ", "例：10-11mm／0.15"], ["本数", "例：120本"], ["薬剤・放置時間", "例：1剤8分・2剤6分"], ["料金", "例：6,600円"], ["次回の目安", "例：3週間後"]];
+// カルテの入力項目：タップで選ぶ（multi=複数選択）。for=表示するメニュー（ext:エクステ / perm:パーマ・リフト / brow:眉）
+const KMENUS = ["まつげエクステ", "まつげパーマ", "パリジェンヌラッシュリフト", "眉ワックス", "ハリウッドブロウリフト", "メンズ眉"];
+const KFIELDS = [
+  { k: "オフ", opts: ["無", "有（当店）", "有（他店）"] },
+  { k: "商材", for: "ext", opts: ["フラットラッシュ", "セーブル", "ボリュームラッシュ", "カラー", "その他"] },
+  { k: "カール", for: "ext", opts: ["J", "JC", "C", "CC", "D", "L", "LC"] },
+  { k: "デザイン", for: "ext", opts: ["ナチュラル", "キュート", "セクシー", "クール", "つけま風"] },
+  { k: "長さ", for: "ext", multi: true, opts: ["7mm", "8mm", "9mm", "10mm", "11mm", "12mm", "13mm"] },
+  { k: "太さ", for: "ext", opts: ["0.07", "0.10", "0.12", "0.15", "0.18", "0.20"] },
+  { k: "本数", for: "ext", opts: ["60本", "80本", "100本", "120本", "140本", "160本", "付け放題"] },
+  { k: "ロッド", for: "perm", opts: ["S", "M", "L", "LL"] },
+  { k: "1剤", for: "perm brow", opts: ["3分", "4分", "5分", "6分", "7分", "8分", "10分"] },
+  { k: "2剤", for: "perm brow", opts: ["3分", "4分", "5分", "6分", "8分"] },
+  { k: "仕上がり", for: "perm brow", opts: ["ナチュラル", "しっかり", "ふんわり"] },
+  { k: "次回の目安", opts: ["2週間後", "3週間後", "4週間後", "1か月後", "1.5か月後", "2か月後"] },
+];
+const menuGroup = m => /エクステ/.test(m) ? "ext" : /パーマ|リフト/.test(m) && !/眉|ブロウ/.test(m) ? "perm" : /眉|ブロウ/.test(m) ? "brow" : "";
 const PHOTO_KIND = { before: "ビフォー", after: "アフター", other: "その他", sketch: "手書き" };
 
 async function customer(id) {
@@ -552,29 +572,54 @@ async function customer(id) {
 }
 
 function karteForm(c, k) {
-  const d = (k && k.details) || {};
+  const d = { ...((k && k.details) || {}) };
   const stores = c.stores.length ? c.stores : ctx.stores;
+  let menu = k ? k.menu_name || "" : "";
+  const chips = (key, opts, multi) => {
+    const cur = multi ? String(d[key] || "").split("・").filter(Boolean) : [d[key]];
+    return `<div class="chips" data-key="${esc(key)}" data-multi="${multi ? 1 : ""}">${opts.map(o =>
+      `<button type="button" class="chip" aria-pressed="${cur.includes(o)}" data-v="${esc(o)}">${esc(o)}</button>`).join("")}</div>`;
+  };
   $("#kform").innerHTML = `<div class="card" style="margin-top:14px"><b>${k ? "カルテを編集" : "新しいカルテ"}</b>
     <div class="form-grid" style="margin-top:10px">
       <label>来店日<input type="date" id="kd" value="${k ? k.visit_date : today()}"></label>
       <label>店舗<select id="ks">${stores.map(s => `<option value="${s.id}" ${k && k.store_id === s.id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
-      <label>施術メニュー<input id="km" list="menus" value="${esc(k ? k.menu_name : "")}" placeholder="例：まつげエクステ"></label>
-      ${KFIELDS.map(([f, ph, opts]) => opts
-        ? `<label>${esc(f)}<select data-f="${esc(f)}"><option value="">選択</option>${opts.map(o => `<option ${d[f] === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></label>`
-        : `<label>${esc(f)}<input data-f="${esc(f)}" value="${esc(d[f] || "")}" placeholder="${esc(ph)}"></label>`).join("")}
     </div>
-    <datalist id="menus"><option>まつげエクステ</option><option>まつげパーマ</option><option>パリジェンヌラッシュリフト</option><option>眉ワックス</option><option>ハリウッドブロウリフト</option><option>メンズ眉</option></datalist>
-    <label class="m" style="display:block;margin-top:10px">メモ（お客様のご要望・仕上がり・次回への申し送り）<textarea id="kn" maxlength="2000">${esc(k ? k.note || "" : "")}</textarea></label>
+    <div class="kf"><div class="kl">施術メニュー</div><div class="chips" id="kmc">${KMENUS.map(m => `<button type="button" class="chip" aria-pressed="${m === menu}" data-m="${esc(m)}">${esc(m)}</button>`).join("")}</div></div>
+    ${KFIELDS.map(f => `<div class="kf" data-for="${f.for || ""}"><div class="kl">${esc(f.k)}${f.multi ? `<span class="m">（複数可）</span>` : ""}</div>${chips(f.k, f.opts, f.multi)}</div>`).join("")}
+    <div class="kf"><div class="kl">料金</div><div style="display:flex;align-items:center;gap:6px"><input id="kp" inputmode="numeric" pattern="[0-9]*" style="max-width:160px" value="${esc(String(d["料金"] || "").replace(/[^\d]/g, ""))}" placeholder="例：6600"><span>円</span></div></div>
+    <label class="m" style="display:block;margin-top:10px">メモ（ご要望・仕上がり・次回への申し送りなど）<textarea id="kn" maxlength="2000">${esc(k ? k.note || "" : "")}</textarea></label>
     ${k ? "" : `<label class="m" style="display:flex;align-items:center;gap:6px;margin-top:8px"><input type="checkbox" id="ksk" checked style="width:18px;height:18px;min-height:auto">保存したら目のイラストに手書きでメモする</label>`}
     <div class="toolbar" style="margin-top:10px"><button class="btn sm" id="ksave">保存</button><button class="btn ghost sm" id="kcancel">キャンセル</button></div><div id="kmsg"></div></div>`;
-  $("#kform").scrollIntoView({ behavior: "smooth" });
-  $("#kcancel").onclick = () => $("#kform").innerHTML = "";
+  const form = $("#kform");
+  // 選んだメニューに関係する項目だけ表示（エクステ／パーマ・リフト／眉）
+  const applyMenu = () => { const g = menuGroup(menu); form.querySelectorAll(".kf[data-for]").forEach(el => {
+    const f = el.dataset.for; el.hidden = !!f && !!g && !f.split(" ").includes(g); }); };
+  form.querySelectorAll("[data-m]").forEach(b => b.onclick = () => {
+    menu = menu === b.dataset.m ? "" : b.dataset.m;
+    form.querySelectorAll("[data-m]").forEach(x => x.setAttribute("aria-pressed", x.dataset.m === menu)); applyMenu();
+  });
+  form.querySelectorAll(".chips[data-key]").forEach(g => g.querySelectorAll(".chip").forEach(b => b.onclick = () => {
+    if (g.dataset.multi) b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true");
+    else { const on = b.getAttribute("aria-pressed") !== "true"; g.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", on); }
+  }));
+  applyMenu();
+  form.scrollIntoView({ behavior: "smooth" });
+  $("#kcancel").onclick = () => form.innerHTML = "";
   $("#ksave").onclick = async () => {
-    const details = {}; $("#kform").querySelectorAll("[data-f]").forEach(i => { if (i.value.trim()) details[i.dataset.f] = i.value.trim(); });
+    const details = {};
+    // 以前の入力形式（カール・デザイン等）の値は残す
+    Object.entries(d).forEach(([key, v]) => { if (!KFIELDS.some(f => f.k === key) && key !== "料金") details[key] = v; });
+    form.querySelectorAll(".chips[data-key]").forEach(g => {
+      if (g.closest(".kf").hidden) return;
+      const v = [...g.querySelectorAll('.chip[aria-pressed="true"]')].map(b => b.dataset.v).join("・");
+      if (v) details[g.dataset.key] = v;
+    });
+    const price = $("#kp").value.replace(/[^\d]/g, "");
+    if (price) details["料金"] = Number(price).toLocaleString("ja-JP") + "円";
     try {
       const kid = await rpc("staff_save_karte", { p_id: k ? k.id : null, p_customer: c.id, p_store: $("#ks").value, p_visit_date: $("#kd").value,
-        p_menu_name: $("#km").value, p_details: details, p_note: $("#kn").value || null, p_consent: null });
-      // 新しいカルテはそのまま手書きメモへ（紙のカルテと同じ流れ）
+        p_menu_name: menu, p_details: details, p_note: $("#kn").value || null, p_consent: null });
       if (!k && $("#ksk") && $("#ksk").checked) return openSketch(kid, () => customer(c.id));
       customer(c.id);
     } catch (e) { $("#kmsg").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
@@ -615,11 +660,12 @@ function compress(file) {
 }
 
 /* ===== 手書きメモ（目のイラストにペンで記入） ===== */
-const SK_W = 1380, SK_H = 600;
+const SK_W = 1380;
+let SK_H = 900;
 function drawEyes(c) {
   c.fillStyle = "#fff"; c.fillRect(0, 0, SK_W, SK_H);
   [[SK_W * 0.28, 1], [SK_W * 0.72, -1]].forEach(([cx, dir]) => {
-    const cy = SK_H * 0.52, w = 250, h = 92;
+    const cy = SK_H * 0.5, w = 230, h = 85;
     // 白目の輪郭（アーモンド形）
     c.beginPath(); c.moveTo(cx - w, cy);
     c.bezierCurveTo(cx - w * 0.45, cy - h * 1.55, cx + w * 0.55, cy - h * 1.45, cx + w, cy - (dir > 0 ? 6 : -6) * 0);
@@ -649,9 +695,17 @@ function openSketch(karteId, onDone) {
       <button class="btn ghost sm tool" id="skE" aria-pressed="false">消しゴム</button>
       <button class="btn ghost sm" id="skU">↶ 戻す</button><button class="btn ghost sm" id="skX">全部消す</button>
       <div class="sp"></div><button class="btn ghost sm" id="skC">やめる</button><button class="btn sm" id="skS">保存</button></div>
-    <div class="stage"><div class="pad"><canvas id="skB" width="${SK_W}" height="${SK_H}"></canvas><canvas id="skI" width="${SK_W}" height="${SK_H}"></canvas></div></div>
+    <div class="stage"><div class="pad"><canvas id="skB"></canvas><canvas id="skI"></canvas></div></div>
     <div class="hint">Apple Pencilで書くと、手のひらが画面に触れても線は引かれません。<span id="skM"></span></div>`;
   document.body.appendChild(el);
+  // 書けるスペースを画面いっぱいに：表示領域の縦横比に合わせて用紙の高さを決める（目は中央）
+  const stage = el.querySelector(".stage"), pad = el.querySelector(".pad");
+  const sw = stage.clientWidth - 16, sh = stage.clientHeight - 16;
+  const ratio = Math.min(1.5, Math.max(0.6, sh / sw));
+  SK_H = Math.round(SK_W * ratio);
+  const scale = Math.min(sw / SK_W, sh / SK_H);
+  pad.style.width = Math.floor(SK_W * scale) + "px"; pad.style.height = Math.floor(SK_H * scale) + "px";
+  el.querySelectorAll("canvas").forEach(c => { c.width = SK_W; c.height = SK_H; });
   const bg = el.querySelector("#skB").getContext("2d"), cv = el.querySelector("#skI"), ink = cv.getContext("2d");
   drawEyes(bg);
   let color = "#2b2724", width = 4, erase = false, penSeen = false, strokes = [], cur = null;
@@ -672,12 +726,14 @@ function openSketch(karteId, onDone) {
     if (e.pointerType === "pen") penSeen = true;
     if (penSeen && e.pointerType === "touch") return;  // ペン使用中は指・手のひらを無視
     e.preventDefault(); cv.setPointerCapture(e.pointerId);
-    cur = { color, width, erase, pts: [pos(e)] }; strokes.push(cur); paint(cur);
+    cur = { color, width, erase, pts: [pos(e)], drawn: 1 }; strokes.push(cur); paint(cur);
   });
   cv.addEventListener("pointermove", e => {
     if (!cur) return; e.preventDefault();
-    (e.getCoalescedEvents ? e.getCoalescedEvents() : [e]).forEach(ev => cur.pts.push(pos(ev)));
-    const n = cur.pts.length; paint({ ...cur, pts: cur.pts.slice(Math.max(0, n - 3)) });
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    (evs.length ? evs : [e]).forEach(ev => cur.pts.push(pos(ev)));
+    paint({ ...cur, pts: cur.pts.slice(cur.drawn - 1) });  // 前回描いた点から最新の点まで切れ目なく描く
+    cur.drawn = cur.pts.length;
   });
   const end = () => { cur = null; }; cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
   const press = (sel, btn) => el.querySelectorAll(sel).forEach(b => b.setAttribute("aria-pressed", b === btn));
