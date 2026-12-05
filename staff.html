@@ -98,6 +98,17 @@ dialog{border:none;border-radius:14px;padding:0;max-width:min(92vw,900px)}
 dialog::backdrop{background:rgba(40,35,30,.55)}
 dialog .in{padding:16px}
 dialog img{max-width:100%;max-height:75vh;display:block;margin:0 auto}
+/* 手書きメモ */
+.sk{position:fixed;inset:0;z-index:50;background:#F4EEE5;display:flex;flex-direction:column}
+.sk .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:10px 12px;background:#fff;border-bottom:1px solid var(--line)}
+.sk .bar .sp{flex:1}
+.sk .sw{width:34px;height:34px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer}
+.sk .sw[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
+.sk .tool[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.sk .stage{flex:1;display:flex;align-items:center;justify-content:center;padding:12px;overflow:hidden}
+.sk .pad{position:relative;width:min(100%,calc((100vh - 140px)*2.3));aspect-ratio:2.3/1;background:#fff;border-radius:12px;box-shadow:0 2px 14px rgba(0,0,0,.08);touch-action:none}
+.sk canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:12px;touch-action:none}
+.sk .hint{font-size:12px;color:var(--sub);text-align:center;padding:0 0 10px}
 @media (max-width:600px){.row{grid-template-columns:1fr}.sheet{padding:18px}}
 #pop{display:none}
 .pop{width:148mm;min-height:200mm;margin:0 auto;background:#FBF8F3;color:#3E3A36;text-align:center;padding:16mm 12mm;box-sizing:border-box;border:1px solid var(--line)}
@@ -427,6 +438,7 @@ async function detail(id) {
         <tr><th>お名前</th><td>${esc(cu.name)}</td></tr>
         ${cu.name_kana ? `<tr><th>フリガナ</th><td>${esc(cu.name_kana)}</td></tr>` : ""}
         ${cu.phone ? `<tr><th>携帯番号</th><td>${esc(cu.phone)}</td></tr>` : ""}
+        ${cu.postal_code || cu.address ? `<tr><th>ご住所</th><td>${cu.postal_code ? "〒" + esc(cu.postal_code.replace(/^(\d{3})(\d{4})$/, "$1-$2")) + " " : ""}${esc(cu.address || "")}</td></tr>` : ""}
         ${cu.phone_last4 && !cu.phone ? `<tr><th>携帯番号下4桁</th><td>${esc(cu.phone_last4)}</td></tr>` : ""}
         ${cu.priorities && cu.priorities.length ? `<tr><th>重視したいこと</th><td>${cu.priorities.map(esc).join("、")}</td></tr>` : ""}
         ${cu.source ? `<tr><th>来店のきっかけ</th><td>${esc(cu.source)}</td></tr>` : ""}
@@ -490,8 +502,9 @@ async function loadCust() {
   } catch (e) { L.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
 
-const KFIELDS = [["商材", "使用商材（例：フラットラッシュ）"], ["カール・デザイン", "例：Cカール／ナチュラル"], ["長さ・太さ", "例：10-11mm／0.15"], ["本数", "例：120本"],
-  ["薬剤・放置時間", "例：1剤8分・2剤6分"], ["次回の目安", "例：3週間後"]];
+const KFIELDS = [["オフ", "", ["無", "有（当店）", "有（他店）"]], ["商材", "使用商材（例：フラットラッシュ）"], ["カール・デザイン", "例：Cカール／ナチュラル"],
+  ["長さ・太さ", "例：10-11mm／0.15"], ["本数", "例：120本"], ["薬剤・放置時間", "例：1剤8分・2剤6分"], ["料金", "例：6,600円"], ["次回の目安", "例：3週間後"]];
+const PHOTO_KIND = { before: "ビフォー", after: "アフター", other: "その他", sketch: "手書き" };
 
 async function customer(id) {
   const seq = nav();
@@ -502,6 +515,7 @@ async function customer(id) {
   const sns = c.consents[0] ? c.consents[0].sns : null;
   V().innerHTML = `<div class="toolbar"><button class="btn ghost sm" id="bk">‹ 一覧へ</button><div class="sp" style="flex:1"></div><button class="btn sm" id="newK">＋ カルテを書く</button></div>
     <div class="sheet"><h1>${esc(c.name)}</h1><div class="meta">${esc(c.name_kana || "")}｜${esc(c.phone || "")}｜初回登録 ${fmtD(c.created_at)}</div>
+      ${c.postal_code || c.address ? `<div class="meta">${c.postal_code ? "〒" + esc(c.postal_code.replace(/^(\d{3})(\d{4})$/, "$1-$2")) + " " : ""}${esc(c.address || "")}</div>` : ""}
       ${flags.length ? `<div class="alert"><b>注意事項</b>：${[...new Set(flags)].map(esc).join("／")}</div>` : ""}
       ${sns ? `<div class="meta" style="margin-top:8px">写真のSNS掲載：<b>${sns === "ok" ? "掲載可" : "掲載不可"}</b>（最新の同意書より）</div>` : ""}
       <div id="kform"></div>
@@ -510,8 +524,9 @@ async function customer(id) {
           <div><b>${fmtD(k.visit_date)}</b>　${esc(k.menu_name || "")}<span class="m">｜${esc(k.store)}｜${esc(k.staff || "")}</span></div>
           ${Object.entries(k.details || {}).length ? `<table class="kv">${Object.entries(k.details).map(([a, b]) => `<tr><th>${esc(a)}</th><td>${esc(b)}</td></tr>`).join("")}</table>` : ""}
           ${k.note ? `<p style="margin:6px 0;font-size:14px;white-space:pre-wrap">${esc(k.note)}</p>` : ""}
-          <div class="photos">${k.photos.map(p => `<button class="photo" data-p="${p.id}"><span class="k">${{ before: "ビフォー", after: "アフター", other: "その他" }[p.kind]}</span>表示</button>`).join("")}</div>
+          <div class="photos">${k.photos.map(p => `<button class="photo" data-p="${p.id}"><span class="k">${PHOTO_KIND[p.kind]}</span>表示</button>`).join("")}</div>
           <div class="toolbar" style="margin-top:8px">
+            <button class="btn sm" data-sketch>✎ 手書きメモ</button>
             <label class="btn ghost sm" style="cursor:pointer">ビフォー写真<input type="file" accept="image/*" capture="environment" hidden data-up="before"></label>
             <label class="btn ghost sm" style="cursor:pointer">アフター写真<input type="file" accept="image/*" capture="environment" hidden data-up="after"></label>
             <button class="btn ghost sm" data-edit>編集</button><button class="btn ghost sm" data-hist>変更履歴</button></div>
@@ -526,6 +541,7 @@ async function customer(id) {
     const k = c.karte.find(x => x.id === el.dataset.k);
     el.querySelector("[data-edit]").onclick = () => karteForm(c, k);
     el.querySelector("[data-hist]").onclick = () => karteHistory(k.id);
+    el.querySelector("[data-sketch]").onclick = () => openSketch(k.id, () => customer(id));
     el.querySelectorAll("[data-up]").forEach(inp => inp.onchange = async () => {
       const f = inp.files[0]; if (!f) return;
       const msg = el.querySelector(".upmsg"); msg.innerHTML = `<div class="m">保存しています…</div>`;
@@ -543,18 +559,23 @@ function karteForm(c, k) {
       <label>来店日<input type="date" id="kd" value="${k ? k.visit_date : today()}"></label>
       <label>店舗<select id="ks">${stores.map(s => `<option value="${s.id}" ${k && k.store_id === s.id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
       <label>施術メニュー<input id="km" list="menus" value="${esc(k ? k.menu_name : "")}" placeholder="例：まつげエクステ"></label>
-      ${KFIELDS.map(([f, ph], i) => `<label>${esc(f)}<input data-f="${esc(f)}" value="${esc(d[f] || "")}" placeholder="${esc(ph)}"></label>`).join("")}
+      ${KFIELDS.map(([f, ph, opts]) => opts
+        ? `<label>${esc(f)}<select data-f="${esc(f)}"><option value="">選択</option>${opts.map(o => `<option ${d[f] === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></label>`
+        : `<label>${esc(f)}<input data-f="${esc(f)}" value="${esc(d[f] || "")}" placeholder="${esc(ph)}"></label>`).join("")}
     </div>
     <datalist id="menus"><option>まつげエクステ</option><option>まつげパーマ</option><option>パリジェンヌラッシュリフト</option><option>眉ワックス</option><option>ハリウッドブロウリフト</option><option>メンズ眉</option></datalist>
     <label class="m" style="display:block;margin-top:10px">メモ（お客様のご要望・仕上がり・次回への申し送り）<textarea id="kn" maxlength="2000">${esc(k ? k.note || "" : "")}</textarea></label>
+    ${k ? "" : `<label class="m" style="display:flex;align-items:center;gap:6px;margin-top:8px"><input type="checkbox" id="ksk" checked style="width:18px;height:18px;min-height:auto">保存したら目のイラストに手書きでメモする</label>`}
     <div class="toolbar" style="margin-top:10px"><button class="btn sm" id="ksave">保存</button><button class="btn ghost sm" id="kcancel">キャンセル</button></div><div id="kmsg"></div></div>`;
   $("#kform").scrollIntoView({ behavior: "smooth" });
   $("#kcancel").onclick = () => $("#kform").innerHTML = "";
   $("#ksave").onclick = async () => {
     const details = {}; $("#kform").querySelectorAll("[data-f]").forEach(i => { if (i.value.trim()) details[i.dataset.f] = i.value.trim(); });
     try {
-      await rpc("staff_save_karte", { p_id: k ? k.id : null, p_customer: c.id, p_store: $("#ks").value, p_visit_date: $("#kd").value,
+      const kid = await rpc("staff_save_karte", { p_id: k ? k.id : null, p_customer: c.id, p_store: $("#ks").value, p_visit_date: $("#kd").value,
         p_menu_name: $("#km").value, p_details: details, p_note: $("#kn").value || null, p_consent: null });
+      // 新しいカルテはそのまま手書きメモへ（紙のカルテと同じ流れ）
+      if (!k && $("#ksk") && $("#ksk").checked) return openSketch(kid, () => customer(c.id));
       customer(c.id);
     } catch (e) { $("#kmsg").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
   };
@@ -591,6 +612,90 @@ function compress(file) {
     img.onerror = () => rej(new Error("画像を読み込めませんでした。"));
     img.src = url;
   });
+}
+
+/* ===== 手書きメモ（目のイラストにペンで記入） ===== */
+const SK_W = 1380, SK_H = 600;
+function drawEyes(c) {
+  c.fillStyle = "#fff"; c.fillRect(0, 0, SK_W, SK_H);
+  [[SK_W * 0.28, 1], [SK_W * 0.72, -1]].forEach(([cx, dir]) => {
+    const cy = SK_H * 0.52, w = 250, h = 92;
+    // 白目の輪郭（アーモンド形）
+    c.beginPath(); c.moveTo(cx - w, cy);
+    c.bezierCurveTo(cx - w * 0.45, cy - h * 1.55, cx + w * 0.55, cy - h * 1.45, cx + w, cy - (dir > 0 ? 6 : -6) * 0);
+    c.bezierCurveTo(cx + w * 0.5, cy + h * 1.05, cx - w * 0.5, cy + h * 1.1, cx - w, cy);
+    c.closePath(); c.fillStyle = "#fbfaf8"; c.fill();
+    c.lineWidth = 3; c.strokeStyle = "#b9b1a6"; c.stroke();
+    // 上まぶたのライン（まつげの生え際）
+    c.beginPath(); c.moveTo(cx - w, cy);
+    c.bezierCurveTo(cx - w * 0.45, cy - h * 1.55, cx + w * 0.55, cy - h * 1.45, cx + w, cy);
+    c.lineWidth = 7; c.strokeStyle = "#8c847a"; c.stroke();
+    // 黒目
+    c.save(); c.beginPath(); c.moveTo(cx - w, cy);
+    c.bezierCurveTo(cx - w * 0.45, cy - h * 1.55, cx + w * 0.55, cy - h * 1.45, cx + w, cy);
+    c.bezierCurveTo(cx + w * 0.5, cy + h * 1.05, cx - w * 0.5, cy + h * 1.1, cx - w, cy); c.clip();
+    c.beginPath(); c.arc(cx, cy - 4, 78, 0, Math.PI * 2); c.fillStyle = "#cfc8be"; c.fill();
+    c.beginPath(); c.arc(cx, cy - 4, 40, 0, Math.PI * 2); c.fillStyle = "#9d958b"; c.fill();
+    c.beginPath(); c.arc(cx + 22, cy - 26, 13, 0, Math.PI * 2); c.fillStyle = "#fff"; c.fill();
+    c.restore();
+  });
+}
+
+function openSketch(karteId, onDone) {
+  const el = document.createElement("div"); el.className = "sk";
+  el.innerHTML = `<div class="bar">
+      ${["#2b2724", "#c0392b", "#2c6fbf"].map((c, i) => `<button class="sw" data-c="${c}" aria-pressed="${i === 0}" style="background:${c}" aria-label="ペンの色"></button>`).join("")}
+      <button class="btn ghost sm tool" data-w="2" aria-pressed="false">細</button><button class="btn ghost sm tool" data-w="4" aria-pressed="true">中</button><button class="btn ghost sm tool" data-w="8" aria-pressed="false">太</button>
+      <button class="btn ghost sm tool" id="skE" aria-pressed="false">消しゴム</button>
+      <button class="btn ghost sm" id="skU">↶ 戻す</button><button class="btn ghost sm" id="skX">全部消す</button>
+      <div class="sp"></div><button class="btn ghost sm" id="skC">やめる</button><button class="btn sm" id="skS">保存</button></div>
+    <div class="stage"><div class="pad"><canvas id="skB" width="${SK_W}" height="${SK_H}"></canvas><canvas id="skI" width="${SK_W}" height="${SK_H}"></canvas></div></div>
+    <div class="hint">Apple Pencilで書くと、手のひらが画面に触れても線は引かれません。<span id="skM"></span></div>`;
+  document.body.appendChild(el);
+  const bg = el.querySelector("#skB").getContext("2d"), cv = el.querySelector("#skI"), ink = cv.getContext("2d");
+  drawEyes(bg);
+  let color = "#2b2724", width = 4, erase = false, penSeen = false, strokes = [], cur = null;
+  const redraw = () => { ink.clearRect(0, 0, SK_W, SK_H); strokes.forEach(paint); };
+  function paint(s) {
+    ink.save(); ink.globalCompositeOperation = s.erase ? "destination-out" : "source-over";
+    ink.strokeStyle = s.color; ink.lineCap = "round"; ink.lineJoin = "round";
+    for (let i = 1; i < s.pts.length; i++) {
+      const a = s.pts[i - 1], b = s.pts[i];
+      ink.lineWidth = s.erase ? 28 : s.width * (0.6 + (b[2] || 0.5) * 0.9);
+      ink.beginPath(); ink.moveTo(a[0], a[1]); ink.lineTo(b[0], b[1]); ink.stroke();
+    }
+    if (s.pts.length === 1) { const [x, y] = s.pts[0]; ink.beginPath(); ink.arc(x, y, s.width / 2, 0, Math.PI * 2); ink.fillStyle = s.color; if (!s.erase) ink.fill(); }
+    ink.restore();
+  }
+  const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * SK_W / r.width, (e.clientY - r.top) * SK_H / r.height, e.pressure || 0.5]; };
+  cv.addEventListener("pointerdown", e => {
+    if (e.pointerType === "pen") penSeen = true;
+    if (penSeen && e.pointerType === "touch") return;  // ペン使用中は指・手のひらを無視
+    e.preventDefault(); cv.setPointerCapture(e.pointerId);
+    cur = { color, width, erase, pts: [pos(e)] }; strokes.push(cur); paint(cur);
+  });
+  cv.addEventListener("pointermove", e => {
+    if (!cur) return; e.preventDefault();
+    (e.getCoalescedEvents ? e.getCoalescedEvents() : [e]).forEach(ev => cur.pts.push(pos(ev)));
+    const n = cur.pts.length; paint({ ...cur, pts: cur.pts.slice(Math.max(0, n - 3)) });
+  });
+  const end = () => { cur = null; }; cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+  const press = (sel, btn) => el.querySelectorAll(sel).forEach(b => b.setAttribute("aria-pressed", b === btn));
+  el.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { color = b.dataset.c; erase = false; press("[data-c]", b); el.querySelector("#skE").setAttribute("aria-pressed", false); });
+  el.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { width = +b.dataset.w; press("[data-w]", b); });
+  el.querySelector("#skE").onclick = e => { erase = !erase; e.currentTarget.setAttribute("aria-pressed", erase); };
+  el.querySelector("#skU").onclick = () => { strokes.pop(); redraw(); };
+  el.querySelector("#skX").onclick = () => { if (strokes.length && confirm("書いた内容をすべて消しますか？")) { strokes = []; redraw(); } };
+  const close = () => el.remove();
+  el.querySelector("#skC").onclick = () => { if (!strokes.length || confirm("保存せずに閉じますか？")) close(); };
+  el.querySelector("#skS").onclick = async () => {
+    if (!strokes.length) return close();
+    const out = document.createElement("canvas"); out.width = SK_W; out.height = SK_H;
+    const o = out.getContext("2d"); o.drawImage(el.querySelector("#skB"), 0, 0); o.drawImage(cv, 0, 0);
+    const btn = el.querySelector("#skS"); btn.disabled = true; el.querySelector("#skM").textContent = "　保存しています…";
+    try { await rpc("staff_add_photo", { p_karte: karteId, p_kind: "sketch", p_data_url: out.toDataURL("image/png") }); close(); onDone && onDone(); }
+    catch (e2) { btn.disabled = false; el.querySelector("#skM").textContent = "　" + e2.message; }
+  };
 }
 
 /* ===== 店舗QRコード（店長以上） ===== */

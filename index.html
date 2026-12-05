@@ -118,6 +118,7 @@ const ERR = {
   invalid_signature: "ご署名をもう一度お願いいたします。",
   invalid_phone: "携帯番号をご確認ください。",
   invalid_phone_last4: "携帯番号の下4桁をご確認ください。",
+  invalid_postal: "郵便番号をご確認ください。",
 };
 
 async function rpc(fn, args) {
@@ -231,6 +232,11 @@ function stepInfo() {
         <input id="kana" type="text" maxlength="50" placeholder="例）ヤマダ ハナコ" value="${esc(cu.name_kana)}">${errHtml("kana")}</div>
       <div class="field"><label class="l" for="phone">携帯番号<span class="req">必須</span></label>
         <input id="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="13" placeholder="例）09012345678" value="${esc(cu.phone)}">${errHtml("phone")}</div>
+      <div class="field"><label class="l" for="postal">郵便番号<span class="opt">任意</span></label>
+        <input id="postal" type="tel" inputmode="numeric" autocomplete="postal-code" maxlength="8" placeholder="例）5530003" value="${esc(cu.postal_code)}" style="max-width:200px">
+        <div class="help">商品をご購入の際のお届けに使います。</div>${errHtml("postal")}</div>
+      <div class="field"><label class="l" for="addr">ご住所<span class="opt">任意</span></label>
+        <input id="addr" type="text" autocomplete="street-address" maxlength="120" placeholder="例）大阪市福島区福島1-2-3" value="${esc(cu.address)}">${errHtml("addr")}</div>
       <div class="field"><span class="l" style="display:block;font-size:14px;margin-bottom:6px">特に重視したいこと<span class="opt">任意・複数可</span></span>
         <div class="chips">${c.priorities.map(p => `<button type="button" class="chip" data-pri="${esc(p)}" aria-pressed="${cu.priorities.includes(p)}">${esc(p)}</button>`).join("")}</div></div>
       <div class="field"><span class="l" style="display:block;font-size:14px;margin-bottom:6px">ご来店のきっかけ<span class="opt">任意</span></span>
@@ -286,6 +292,8 @@ function bind(st) {
   on("#name", "input", e => cu.name = e.target.value);
   on("#kana", "input", e => cu.name_kana = e.target.value);
   on("#phone", "input", e => cu.phone = e.target.value);
+  on("#postal", "input", e => cu.postal_code = e.target.value);
+  on("#addr", "input", e => cu.address = e.target.value);
   on("#last4", "input", e => { e.target.value = e.target.value.replace(/\D/g, ""); cu.phone_last4 = e.target.value; });
   on("[data-pri]", "click", e => {
     const p = e.currentTarget.dataset.pri, i = cu.priorities.indexOf(p);
@@ -353,6 +361,8 @@ function validate(st) {
     if (S.visit === "first") {
       if (!(cu.name_kana || "").trim()) e.kana = "フリガナをご入力ください。";
       if (!/^0\d{9,10}$/.test((cu.phone || "").replace(/\D/g, ""))) e.phone = "携帯番号を数字でご入力ください（例：09012345678）。";
+      const pc = (cu.postal_code || "").replace(/\D/g, "");
+      if (pc && pc.length !== 7) e.postal = "郵便番号は7桁の数字でご入力ください（例：5530003）。";
     } else if (!/^\d{4}$/.test(cu.phone_last4 || "")) e.last4 = "携帯番号の下4桁を数字でご入力ください。";
   }
   if (st.k === "counsel") qsFor().forEach(q => {
@@ -383,7 +393,8 @@ function showSignError(msg) {
 async function submit() {
   const cu = S.customer, sig = exportSig();
   const customer = S.visit === "first"
-    ? { name: cu.name.trim(), name_kana: cu.name_kana.trim(), phone: cu.phone.replace(/\D/g, ""), priorities: cu.priorities, source: cu.source || null }
+    ? { name: cu.name.trim(), name_kana: cu.name_kana.trim(), phone: cu.phone.replace(/\D/g, ""), priorities: cu.priorities, source: cu.source || null,
+        postal_code: (cu.postal_code || "").replace(/\D/g, "") || null, address: (cu.address || "").trim() || null }
     : { name: cu.name.trim(), phone_last4: cu.phone_last4 };
   const counseling = {}; qsFor().forEach(q => { if (S.counseling[q.id] != null) counseling[q.id] = S.counseling[q.id]; });
   const agreements = {}; S.menu.content.sections.forEach(s => agreements[s.id] = !!S.agreements[s.id]);
