@@ -501,7 +501,7 @@ async function loadCust() {
     if (stale(seq) || !L.isConnected) return;
     if (!rows.length) return L.innerHTML = `<div class="empty">該当するお客様はいません。</div>`;
     L.innerHTML = rows.map(r => `<button class="row" data-c="${r.id}"><span class="t">${r.last_visit ? fmtD(r.last_visit) : "—"}</span>
-      <span><span class="n">${esc(r.name)}</span>${r.needs_review ? `<span class="pill warn">注意事項あり</span>` : ""}${r.line ? `<span class="pill ok">LINE連携</span>` : ""}
+      <span><span class="n">${esc(r.name)}</span>${ctx.brands.length > 1 && r.brand ? `<span class="pill">${esc(r.brand)}</span>` : ""}${r.needs_review ? `<span class="pill warn">注意事項あり</span>` : ""}${r.line ? `<span class="pill ok">LINE連携</span>` : ""}
         <div class="m">${esc(r.name_kana || "")}｜来店 ${r.visits}回</div></span><span class="m">カルテ ›</span></button>`).join("");
     L.querySelectorAll("[data-c]").forEach(b => b.onclick = () => customer(b.dataset.c));
   } catch (e) { L.innerHTML = `<div class="err">${esc(e.message)}</div>`; }

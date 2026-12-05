@@ -28,18 +28,18 @@ td{padding:6px 0;border-bottom:1px dotted var(--line)}
 </head>
 <body>
 <main>
-<div class="brand"><div class="mark" style="font-size:24px">Lucia ／ Lino</div><div class="tag">EDDIE SALONS</div></div>
+<div class="brand"><div class="mark" id="bm" style="font-size:24px"></div><div class="tag" id="bt"></div></div>
 <h1>プライバシーポリシー</h1>
 <div id="draft" class="draft" hidden>この文書は公開前の下書きです。黄色の箇所は確定後に記載します。</div>
 
-<p>株式会社Eddieが運営するサロン（Lucia 【ルチア】 アイビューティ・リゾート、Lino、Lino WEST。以下「当店」）は、お客様の個人情報を、個人情報の保護に関する法律その他の法令を守り、次のとおり大切に取り扱います。</p>
+<p>株式会社Eddieが運営するサロン（<span id="salons"></span>。以下「当店」）は、お客様の個人情報を、個人情報の保護に関する法律その他の法令を守り、次のとおり大切に取り扱います。</p>
 
 <h2>1. 事業者</h2>
 <table>
   <tr><th>事業者名</th><td data-k="company"></td></tr>
   <tr><th>住所</th><td data-k="address"></td></tr>
   <tr><th>代表者</th><td data-k="representative"></td></tr>
-  <tr><th>店舗</th><td>Lucia 【ルチア】 アイビューティ・リゾート（大阪市福島区福島5-8-12 オリエント福島9W）<br>Lino（大阪市北区天神橋2-3-19 Ts南森町ビル6F）<br>Lino WEST（大阪市福島区福島5-8-12 オリエント福島9W）</td></tr>
+  <tr><th>店舗</th><td id="stores"></td></tr>
 </table>
 
 <h2>2. お預かりする情報</h2>
@@ -119,9 +119,24 @@ const POLICY = {
   hosting: "GitHub Pages（GitHub, Inc.・米国）",
   retention: "5年間",
   fee: "無料",
-  contact: "電話 06-7713-3010／Lucia 公式LINE",
   established: "2026年12月5日",
 };
+/* ブランドごとの表示（?b=lino で美容室、それ以外はLucia） */
+const BRANDS = {
+  lucia: { mark: "Lucia", tag: "EYE BEAUTY RESORT", salons: "Lucia 【ルチア】 アイビューティ・リゾート",
+           stores: ["Lucia 【ルチア】 アイビューティ・リゾート（大阪市福島区福島5-8-12 オリエント福島9W）"],
+           contact: "電話 06-7713-3010／Lucia 公式LINE" },
+  lino:  { mark: "Lino", tag: "HAIR SALON", salons: "Lino、Lino WEST",
+           stores: ["Lino（大阪市北区天神橋2-3-19 Ts南森町ビル6F）", "Lino WEST（大阪市福島区福島5-8-12 オリエント福島9W）"],
+           contact: "電話 06-7713-3010" },
+};
+const B = BRANDS[new URLSearchParams(location.search).get("b")] || BRANDS.lucia;
+document.getElementById("bm").textContent = B.mark;
+document.getElementById("bt").textContent = B.tag;
+document.getElementById("salons").textContent = B.salons;
+document.getElementById("stores").innerHTML = B.stores.map(x => x.replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"})[c])).join("<br>");
+POLICY.contact = B.contact;
+document.title = "プライバシーポリシー｜" + B.mark;
 document.getElementById("draft").hidden = !POLICY.draft;
 document.querySelectorAll("[data-k]").forEach(el => {
   const v = POLICY[el.dataset.k];

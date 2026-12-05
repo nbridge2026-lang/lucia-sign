@@ -99,6 +99,7 @@ input:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 
 <div class="nav" id="nav" hidden><div class="in"><button class="btn ghost" id="back" type="button">戻る</button><button class="btn" id="next" type="button">次へ</button></div></div>
 <script>
 "use strict";
+const privacyUrl = () => "privacy.html" + (/Lino/i.test((form && form.brand) || "") ? "?b=lino" : "");
 /* ===== 設定（公開時にSupabaseの値を入れる。anonキーは公開して問題ない種類の鍵） ===== */
 const CONFIG = {
   supabaseUrl: location.hostname === "localhost" || location.hostname === "127.0.0.1" ? location.origin : "https://heqcxxuipaprfynzeszm.supabase.co",
@@ -171,7 +172,7 @@ function home() {
         <button class="btn" type="button" data-m="${i}" data-v="first">はじめてのお客様</button>
         <button class="btn ghost" type="button" data-m="${i}" data-v="repeat">2回目以降のお客様 <small>かんたん入力</small></button>
       </section>`).join("")}
-    <div class="foot">ご記入内容は施術とご連絡のためにのみ使用し、厳重に管理します。<br><a href="privacy.html" target="_blank" rel="noopener">プライバシーポリシー</a></div>`;
+    <div class="foot">ご記入内容は施術とご連絡のためにのみ使用し、厳重に管理します。<br><a href="${privacyUrl()}" target="_blank" rel="noopener">プライバシーポリシー</a></div>`;
   app.querySelectorAll("[data-m]").forEach(b => b.onclick = () => start(+b.dataset.m, b.dataset.v));
   window.scrollTo(0, 0);
 }
@@ -271,7 +272,7 @@ function stepCounsel() {
 
 function stepSections(secs) {
   return secs.map(s => `<section class="card section"><h2>${esc(s.title)}</h2><ul>${s.items.map(i => `<li>${esc(i)}</li>`).join("")}</ul>
-    ${s.policy_link ? `<p style="margin:-4px 0 14px;font-size:13px"><a href="privacy.html" target="_blank" rel="noopener" style="color:var(--ink)">プライバシーポリシーを読む（別画面）</a></p>` : ""}
+    ${s.policy_link ? `<p style="margin:-4px 0 14px;font-size:13px"><a href="${privacyUrl()}" target="_blank" rel="noopener" style="color:var(--ink)">プライバシーポリシーを読む（別画面）</a></p>` : ""}
     <button type="button" class="agree" role="checkbox" aria-checked="${!!S.agreements[s.id]}" data-agree="${esc(s.id)}"><span class="box"></span><span>内容を確認し、同意します</span></button>${errHtml("a_" + s.id)}</section>`).join("");
 }
 
