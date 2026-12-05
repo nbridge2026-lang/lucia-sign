@@ -507,10 +507,11 @@ async function loadCust() {
   } catch (e) { L.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
 
-// カルテの入力項目：タップで選ぶ（multi=複数選択）。for=表示するメニュー（ext:エクステ / perm:パーマ・リフト / brow:眉）
-const KMENUS = ["まつげエクステ", "まつげパーマ", "パリジェンヌラッシュリフト", "眉ワックス", "ハリウッドブロウリフト", "メンズ眉"];
+// カルテの入力項目：タップで選ぶ（multi=複数選択）。for=表示する施術（ext:エクステ / perm:パーマ・リフト / brow:眉 / hair:美容室）
+const LASH_MENUS = ["まつげエクステ", "まつげパーマ", "パリジェンヌラッシュリフト", "眉ワックス", "ハリウッドブロウリフト", "メンズ眉"];
+const HAIR_MENUS = ["カット", "カラー", "白髪染め", "ブリーチ・ハイライト", "パーマ", "縮毛矯正", "髪質改善トリートメント", "ヘッドスパ"];
 const KFIELDS = [
-  { k: "オフ", opts: ["無", "有（当店）", "有（他店）"] },
+  { k: "オフ", for: "ext", opts: ["無", "有（当店）", "有（他店）"] },
   { k: "商材", for: "ext", opts: ["フラットラッシュ", "セーブル", "ボリュームラッシュ", "カラー", "その他"] },
   { k: "カール", for: "ext", opts: ["J", "JC", "C", "CC", "D", "L", "LC"] },
   { k: "デザイン", for: "ext", opts: ["ナチュラル", "キュート", "セクシー", "クール", "つけま風"] },
@@ -521,8 +522,16 @@ const KFIELDS = [
   { k: "1剤", for: "perm brow", opts: ["3分", "4分", "5分", "6分", "7分", "8分", "10分"] },
   { k: "2剤", for: "perm brow", opts: ["3分", "4分", "5分", "6分", "8分"] },
   { k: "仕上がり", for: "perm brow", opts: ["ナチュラル", "しっかり", "ふんわり"] },
-  { k: "次回の目安", opts: ["2週間後", "3週間後", "4週間後", "1か月後", "1.5か月後", "2か月後"] },
+  { k: "スタイル", for: "hair", opts: ["ショート", "ボブ", "ミディアム", "セミロング", "ロング"] },
+  { k: "カラー剤", for: "hair", multi: true, opts: ["アルカリ", "酸性", "ノンジアミン", "白髪染め", "ヘナ"] },
+  { k: "トーン", for: "hair", opts: ["6", "7", "8", "9", "10", "11", "12", "13", "14以上"] },
+  { k: "ブリーチ", for: "hair", opts: ["1回", "2回", "3回"] },
+  { k: "パーマ・ストレート", for: "hair", multi: true, opts: ["コールドパーマ", "デジタルパーマ", "酸性ストレート", "縮毛矯正", "ストレートパーマ", "部分矯正"] },
+  { k: "トリートメント", for: "hair", multi: true, opts: ["ミネコラ", "髪にドラマを。", "酸熱トリートメント", "その他"] },
+  { k: "放置時間", for: "hair", opts: ["10分", "15分", "20分", "25分", "30分", "40分"] },
+  { k: "次回の目安", opts: ["2週間後", "3週間後", "4週間後", "1か月後", "1.5か月後", "2か月後", "3か月後"] },
 ];
+const isHairStore = id => /Lino/i.test((ctx.stores.find(s => s.id === id) || {}).brand || "");
 const menuGroup = m => /エクステ/.test(m) ? "ext" : /パーマ|リフト/.test(m) && !/眉|ブロウ/.test(m) ? "perm" : /眉|ブロウ/.test(m) ? "brow" : "";
 const PHOTO_KIND = { before: "ビフォー", after: "アフター", other: "その他", sketch: "手書き" };
 
@@ -537,7 +546,7 @@ async function customer(id) {
     <div class="sheet"><h1>${esc(c.name)}</h1><div class="meta">${esc(c.name_kana || "")}｜${esc(c.phone || "")}｜初回登録 ${fmtD(c.created_at)}</div>
       ${c.postal_code || c.address ? `<div class="meta">${c.postal_code ? "〒" + esc(c.postal_code.replace(/^(\d{3})(\d{4})$/, "$1-$2")) + " " : ""}${esc(c.address || "")}</div>` : ""}
       ${flags.length ? `<div class="alert"><b>注意事項</b>：${[...new Set(flags)].map(esc).join("／")}</div>` : ""}
-      ${sns ? `<div class="meta" style="margin-top:8px">写真のSNS掲載：<b>${sns === "ok" ? "掲載可" : "掲載不可"}</b>（最新の同意書より）</div>` : ""}
+      ${sns ? `<div class="meta" style="margin-top:8px">写真のSNS掲載：<b>${{ ok: "掲載可", face_ng: "顔が写らなければ可", ng: "掲載不可" }[sns] || "—"}</b>（最新の同意書より）</div>` : ""}
       <div id="kform"></div>
       <h2>カルテ・施術履歴</h2>
       ${c.karte.length ? c.karte.map(k => `<div class="karte" data-k="${k.id}">
@@ -561,7 +570,7 @@ async function customer(id) {
     const k = c.karte.find(x => x.id === el.dataset.k);
     el.querySelector("[data-edit]").onclick = () => karteForm(c, k);
     el.querySelector("[data-hist]").onclick = () => karteHistory(k.id);
-    el.querySelector("[data-sketch]").onclick = () => openSketch(k.id, () => customer(id));
+    el.querySelector("[data-sketch]").onclick = () => openSketch(k.id, () => customer(id), isHairStore(k.store_id) ? "head" : "eyes");
     el.querySelectorAll("[data-up]").forEach(inp => inp.onchange = async () => {
       const f = inp.files[0]; if (!f) return;
       const msg = el.querySelector(".upmsg"); msg.innerHTML = `<div class="m">保存しています…</div>`;
@@ -574,7 +583,8 @@ async function customer(id) {
 function karteForm(c, k) {
   const d = { ...((k && k.details) || {}) };
   const stores = c.stores.length ? c.stores : ctx.stores;
-  let menu = k ? k.menu_name || "" : "";
+  let storeId = k ? k.store_id : stores[0].id;
+  let menus = k && k.menu_name ? k.menu_name.split("・") : [];
   const chips = (key, opts, multi) => {
     const cur = multi ? String(d[key] || "").split("・").filter(Boolean) : [d[key]];
     return `<div class="chips" data-key="${esc(key)}" data-multi="${multi ? 1 : ""}">${opts.map(o =>
@@ -583,27 +593,42 @@ function karteForm(c, k) {
   $("#kform").innerHTML = `<div class="card" style="margin-top:14px"><b>${k ? "カルテを編集" : "新しいカルテ"}</b>
     <div class="form-grid" style="margin-top:10px">
       <label>来店日<input type="date" id="kd" value="${k ? k.visit_date : today()}"></label>
-      <label>店舗<select id="ks">${stores.map(s => `<option value="${s.id}" ${k && k.store_id === s.id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
+      <label>店舗<select id="ks">${stores.map(s => `<option value="${s.id}" ${s.id === storeId ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
     </div>
-    <div class="kf"><div class="kl">施術メニュー</div><div class="chips" id="kmc">${KMENUS.map(m => `<button type="button" class="chip" aria-pressed="${m === menu}" data-m="${esc(m)}">${esc(m)}</button>`).join("")}</div></div>
+    <div class="kf"><div class="kl" id="kml">施術メニュー</div><div class="chips" id="kmc"></div></div>
     ${KFIELDS.map(f => `<div class="kf" data-for="${f.for || ""}"><div class="kl">${esc(f.k)}${f.multi ? `<span class="m">（複数可）</span>` : ""}</div>${chips(f.k, f.opts, f.multi)}</div>`).join("")}
     <div class="kf"><div class="kl">料金</div><div style="display:flex;align-items:center;gap:6px"><input id="kp" inputmode="numeric" pattern="[0-9]*" style="max-width:160px" value="${esc(String(d["料金"] || "").replace(/[^\d]/g, ""))}" placeholder="例：6600"><span>円</span></div></div>
     <label class="m" style="display:block;margin-top:10px">メモ（ご要望・仕上がり・次回への申し送りなど）<textarea id="kn" maxlength="2000">${esc(k ? k.note || "" : "")}</textarea></label>
-    ${k ? "" : `<label class="m" style="display:flex;align-items:center;gap:6px;margin-top:8px"><input type="checkbox" id="ksk" checked style="width:18px;height:18px;min-height:auto">保存したら目のイラストに手書きでメモする</label>`}
+    ${k ? "" : `<label class="m" style="display:flex;align-items:center;gap:6px;margin-top:8px"><input type="checkbox" id="ksk" checked style="width:18px;height:18px;min-height:auto">保存したらイラストに手書きでメモする</label>`}
     <div class="toolbar" style="margin-top:10px"><button class="btn sm" id="ksave">保存</button><button class="btn ghost sm" id="kcancel">キャンセル</button></div><div id="kmsg"></div></div>`;
   const form = $("#kform");
-  // 選んだメニューに関係する項目だけ表示（エクステ／パーマ・リフト／眉）
-  const applyMenu = () => { const g = menuGroup(menu); form.querySelectorAll(".kf[data-for]").forEach(el => {
-    const f = el.dataset.for; el.hidden = !!f && !!g && !f.split(" ").includes(g); }); };
-  form.querySelectorAll("[data-m]").forEach(b => b.onclick = () => {
-    menu = menu === b.dataset.m ? "" : b.dataset.m;
-    form.querySelectorAll("[data-m]").forEach(x => x.setAttribute("aria-pressed", x.dataset.m === menu)); applyMenu();
-  });
+  // 店舗の業態（アイサロン／美容室）とメニューに合わせて、関係する項目だけ表示
+  const applyMenu = () => {
+    const hair = isHairStore(storeId), g = hair ? "hair" : menuGroup(menus.join("・"));
+    form.querySelectorAll(".kf[data-for]").forEach(el => {
+      const f = el.dataset.for.split(" ").filter(Boolean);
+      el.hidden = f.length ? (hair ? !f.includes("hair") : (f.includes("hair") || (!!g && !f.includes(g)))) : false;
+    });
+  };
+  const renderMenus = () => {
+    const hair = isHairStore(storeId), list = hair ? HAIR_MENUS : LASH_MENUS;
+    menus = menus.filter(m => list.includes(m));
+    $("#kml").innerHTML = `施術メニュー${hair ? `<span class="m">（複数可）</span>` : ""}`;
+    $("#kmc").innerHTML = list.map(m => `<button type="button" class="chip" aria-pressed="${menus.includes(m)}" data-m="${esc(m)}">${esc(m)}</button>`).join("");
+    $("#kmc").querySelectorAll("[data-m]").forEach(b => b.onclick = () => {
+      const m = b.dataset.m;
+      if (hair) menus = menus.includes(m) ? menus.filter(x => x !== m) : [...menus, m];  // 美容室は組み合わせ（カット＋カラー等）
+      else menus = menus[0] === m ? [] : [m];
+      $("#kmc").querySelectorAll("[data-m]").forEach(x => x.setAttribute("aria-pressed", menus.includes(x.dataset.m))); applyMenu();
+    });
+    applyMenu();
+  };
+  $("#ks").onchange = e => { storeId = e.target.value; renderMenus(); };
   form.querySelectorAll(".chips[data-key]").forEach(g => g.querySelectorAll(".chip").forEach(b => b.onclick = () => {
     if (g.dataset.multi) b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true");
     else { const on = b.getAttribute("aria-pressed") !== "true"; g.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", on); }
   }));
-  applyMenu();
+  renderMenus();
   form.scrollIntoView({ behavior: "smooth" });
   $("#kcancel").onclick = () => form.innerHTML = "";
   $("#ksave").onclick = async () => {
@@ -618,9 +643,9 @@ function karteForm(c, k) {
     const price = $("#kp").value.replace(/[^\d]/g, "");
     if (price) details["料金"] = Number(price).toLocaleString("ja-JP") + "円";
     try {
-      const kid = await rpc("staff_save_karte", { p_id: k ? k.id : null, p_customer: c.id, p_store: $("#ks").value, p_visit_date: $("#kd").value,
-        p_menu_name: menu, p_details: details, p_note: $("#kn").value || null, p_consent: null });
-      if (!k && $("#ksk") && $("#ksk").checked) return openSketch(kid, () => customer(c.id));
+      const kid = await rpc("staff_save_karte", { p_id: k ? k.id : null, p_customer: c.id, p_store: storeId, p_visit_date: $("#kd").value,
+        p_menu_name: menus.join("・"), p_details: details, p_note: $("#kn").value || null, p_consent: null });
+      if (!k && $("#ksk") && $("#ksk").checked) return openSketch(kid, () => customer(c.id), isHairStore(storeId) ? "head" : "eyes");
       customer(c.id);
     } catch (e) { $("#kmsg").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
   };
@@ -698,7 +723,34 @@ function drawEyes(c) {
   });
 }
 
-function openSketch(karteId, onDone) {
+function drawHeads(c) {
+  c.fillStyle = "#fff"; c.fillRect(0, 0, SK_W, SK_H);
+  const cy = SK_H * 0.48, r = Math.min(220, SK_H * 0.3);
+  c.lineCap = "round"; c.lineJoin = "round";
+  [[SK_W * 0.27, "正面"], [SK_W * 0.73, "後ろ"]].forEach(([cx, label]) => {
+    // 頭の輪郭
+    c.beginPath(); c.ellipse(cx, cy, r * 0.82, r, 0, 0, Math.PI * 2); c.lineWidth = 4; c.strokeStyle = "#b9b1a6"; c.stroke();
+    // 首
+    c.beginPath(); c.moveTo(cx - r * 0.32, cy + r * 0.93); c.lineTo(cx - r * 0.3, cy + r * 1.35);
+    c.moveTo(cx + r * 0.32, cy + r * 0.93); c.lineTo(cx + r * 0.3, cy + r * 1.35); c.stroke();
+    if (label === "正面") {
+      // 生え際と顔のパーツ（目安）
+      c.beginPath(); c.moveTo(cx - r * 0.74, cy - r * 0.15);
+      c.bezierCurveTo(cx - r * 0.6, cy - r * 0.75, cx + r * 0.6, cy - r * 0.75, cx + r * 0.74, cy - r * 0.15);
+      c.lineWidth = 3; c.strokeStyle = "#cfc8be"; c.stroke();
+      c.fillStyle = "#cfc8be";
+      [[-0.3, 0.08], [0.3, 0.08]].forEach(([x, y]) => { c.beginPath(); c.ellipse(cx + r * x, cy + r * y, r * 0.11, r * 0.05, 0, 0, Math.PI * 2); c.fill(); });
+      c.beginPath(); c.moveTo(cx - r * 0.14, cy + r * 0.55); c.quadraticCurveTo(cx, cy + r * 0.62, cx + r * 0.14, cy + r * 0.55); c.stroke();
+    } else {
+      // 後頭部の目安線（つむじ・襟足）
+      c.beginPath(); c.arc(cx, cy - r * 0.55, r * 0.05, 0, Math.PI * 2); c.lineWidth = 3; c.strokeStyle = "#cfc8be"; c.stroke();
+      c.beginPath(); c.moveTo(cx - r * 0.55, cy + r * 0.62); c.quadraticCurveTo(cx, cy + r * 0.78, cx + r * 0.55, cy + r * 0.62); c.stroke();
+    }
+    c.fillStyle = "#b9b1a6"; c.font = "24px sans-serif"; c.textAlign = "center"; c.fillText(label, cx, Math.min(SK_H - 24, cy + r * 1.55));
+  });
+}
+
+function openSketch(karteId, onDone, template = "eyes") {
   const el = document.createElement("div"); el.className = "sk";
   el.innerHTML = `<div class="bar">
       ${["#2b2724", "#c0392b", "#2c6fbf"].map((c, i) => `<button class="sw" data-c="${c}" aria-pressed="${i === 0}" style="background:${c}" aria-label="ペンの色"></button>`).join("")}
@@ -718,7 +770,7 @@ function openSketch(karteId, onDone) {
   pad.style.width = Math.floor(SK_W * scale) + "px"; pad.style.height = Math.floor(SK_H * scale) + "px";
   el.querySelectorAll("canvas").forEach(c => { c.width = SK_W; c.height = SK_H; });
   const bg = el.querySelector("#skB").getContext("2d"), cv = el.querySelector("#skI"), ink = cv.getContext("2d");
-  drawEyes(bg);
+  (template === "head" ? drawHeads : drawEyes)(bg);
   let color = "#2b2724", width = 4, erase = false, penSeen = false, strokes = [], cur = null;
   const redraw = () => { ink.clearRect(0, 0, SK_W, SK_H); strokes.forEach(paint); };
   function paint(s) {
