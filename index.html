@@ -163,7 +163,42 @@ main{position:relative;z-index:1}
 .progress{height:4px;background:rgba(255,255,255,.8)}
 .progress i{background:linear-gradient(90deg, color-mix(in srgb, var(--accent) 60%, #fff), var(--accent))}
 .choice,.chip,input[type=text],input[type=tel],textarea,.agree,.sigwrap{background:rgba(255,255,255,.92)}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.done .rise{opacity:1}.done .seal .ring,.done .seal .tick{stroke-dashoffset:0}}
+
+/* ===== Lucia 華やかテーマ ===== */
+body[data-brand="Lucia"]{background:
+  radial-gradient(90% 50% at 50% -8%, rgba(232,196,160,.55) 0%, transparent 62%),
+  radial-gradient(60% 40% at 105% 22%, rgba(240,190,190,.45) 0%, transparent 70%),
+  radial-gradient(55% 38% at -8% 55%, rgba(246,214,200,.55) 0%, transparent 70%),
+  radial-gradient(70% 45% at 100% 100%, rgba(214,180,140,.35) 0%, transparent 70%),
+  linear-gradient(180deg,#FCF7F2 0%,#FBF3EE 50%,#F9F1EA 100%);background-attachment:fixed}
+body[data-brand="Lucia"] .glow{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+body[data-brand="Lucia"] .glow i{position:absolute;border-radius:50%;filter:blur(2px);opacity:0;
+  background:radial-gradient(circle,rgba(255,255,255,.95) 0%,rgba(232,200,150,.55) 40%,transparent 70%);animation:float 9s ease-in-out infinite}
+@keyframes float{0%{opacity:0;transform:translateY(20px) scale(.8)}30%{opacity:.9}70%{opacity:.7}100%{opacity:0;transform:translateY(-60px) scale(1.1)}}
+body[data-brand="Lucia"] .brand .mark{background:linear-gradient(100deg,#8C6A44 0%,#C9A46E 30%,#F1DDB5 48%,#C9A46E 62%,#8C6A44 100%);background-size:220% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;animation:sheen 6s ease-in-out infinite;font-size:40px}
+@keyframes sheen{0%,100%{background-position:100% 0}50%{background-position:0 0}}
+body[data-brand="Lucia"] .brand::before{border-color:rgba(201,164,110,.65);
+  background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,240,236,.35) 70%,rgba(255,255,255,0));
+  box-shadow:0 -10px 40px -10px rgba(232,180,170,.45) inset}
+body[data-brand="Lucia"] .brand::after{content:"✦";position:absolute;left:50%;top:-9px;transform:translateX(-50%);color:#C9A46E;font-size:14px;
+  text-shadow:0 0 10px rgba(255,220,160,.9)}
+body[data-brand="Lucia"] h1{background:linear-gradient(90deg,#3E3A36,#7A5C3E);-webkit-background-clip:text;background-clip:text;color:transparent}
+body[data-brand="Lucia"] .assure span{background:linear-gradient(135deg,#fff,#FFF1EC);border-color:rgba(232,190,170,.6)}
+body[data-brand="Lucia"] .btn:not(.ghost){border:none;color:#fff;letter-spacing:.1em;
+  background:linear-gradient(120deg,#9C6B46 0%,#B88A5C 35%,#C9A06E 50%,#B4845A 70%,#976446 100%);background-size:200% 100%;
+  box-shadow:0 12px 26px -12px rgba(176,122,90,.75),0 1px 0 rgba(255,255,255,.5) inset;text-shadow:0 1px 2px rgba(90,55,30,.45);
+  transition:background-position .6s}
+body[data-brand="Lucia"] .btn:not(.ghost):active{background-position:100% 0}
+body[data-brand="Lucia"] .btn.ghost{border-color:rgba(201,164,110,.45)}
+body[data-brand="Lucia"] .card{border-color:rgba(255,255,255,.95);box-shadow:0 1px 0 #fff inset,0 22px 44px -26px rgba(176,122,90,.45)}
+body[data-brand="Lucia"] .menu-card::after{background:radial-gradient(circle,rgba(240,190,180,.45),transparent 70%)}
+body[data-brand="Lucia"] .menu-card .ic{background:linear-gradient(145deg,#FFF8F2,#F6E6D8);border:1.5px solid transparent;
+  background-image:linear-gradient(145deg,#FFF8F2,#F6E6D8),linear-gradient(135deg,#C9A46E,#F1DDB5,#B88A5E);background-origin:border-box;background-clip:padding-box,border-box;color:#B07A5A}
+body[data-brand="Lucia"] .progress i{background:linear-gradient(90deg,#F1DDB5,#D7A98A,#C9A46E)}
+body[data-brand="Lucia"] .important{background:linear-gradient(160deg,#FFF9F5 0%,#FBEDE6 100%)}
+body[data-brand="Lucia"] .important li::before{background:linear-gradient(135deg,#D7B07A,#B07A5A)}
+@media (prefers-reduced-motion:reduce){.glow{display:none}*{transition:none!important;animation:none!important}.done .rise{opacity:1}.done .seal .ring,.done .seal .tick{stroke-dashoffset:0}}
 </style>
 </head>
 <body>
@@ -217,6 +252,12 @@ const fresh = () => ({ menu: null, visit: null, step: 0, steps: [], customer: { 
   try { form = await rpc("get_store_form", { p_code: code }); } catch { return fatal("通信できませんでした。電波の良い場所で再度お試しください。"); }
   if (!form) return fatal(ERR.invalid_store);
   applyTheme(form.theme || {}); document.body.dataset.brand = form.brand || "";
+  if (form.brand === "Lucia" && !document.querySelector(".glow")) {
+    const g = document.createElement("div"); g.className = "glow"; g.setAttribute("aria-hidden", "true");
+    g.innerHTML = Array.from({ length: 9 }, (_, i) => { const sz = 6 + (i * 7) % 14;
+      return `<i style="left:${(i * 37 + 8) % 92}%;top:${(i * 23 + 12) % 85}%;width:${sz}px;height:${sz}px;animation-delay:${(i * 1.1).toFixed(1)}s;animation-duration:${8 + i % 4}s"></i>`; }).join("");
+    document.body.prepend(g);
+  }
   document.title = `${form.brand} 施術同意書`;
   S = fresh(); home();
 })();
