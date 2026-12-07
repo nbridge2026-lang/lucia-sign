@@ -79,7 +79,7 @@ input:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 
 .sigline{position:absolute;left:20px;right:20px;bottom:44px;border-bottom:1px dashed var(--line);pointer-events:none}
 .linkbtn{background:none;border:none;color:var(--sub);font:inherit;font-size:13px;text-decoration:underline;padding:8px 0;cursor:pointer}
 .datebox{font-size:15px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
-.nav{position:fixed;left:0;right:0;bottom:0;background:rgba(251,248,243,.94);backdrop-filter:blur(8px);border-top:1px solid var(--line);
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:rgba(251,248,243,.94);backdrop-filter:blur(8px);border-top:1px solid var(--line);
   padding:12px 20px calc(12px + env(safe-area-inset-bottom))}
 .nav .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:1fr 2fr;gap:10px}
 .nav .btn+.btn{margin-top:0}
@@ -127,6 +127,42 @@ input:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 
 .foot a{color:var(--sub)}
 .center{text-align:center;color:var(--sub);padding:80px 0}
 .overlay{position:fixed;inset:0;background:rgba(251,248,243,.7);display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--sub);z-index:10}
+
+/* ===== 装飾（ブランドカラーに追従） ===== */
+body{background:
+  radial-gradient(120% 60% at 50% -10%, color-mix(in srgb, var(--accent) 20%, transparent) 0%, transparent 60%),
+  radial-gradient(70% 45% at 110% 40%, color-mix(in srgb, #E8C9B8 35%, transparent) 0%, transparent 70%),
+  radial-gradient(70% 45% at -10% 85%, color-mix(in srgb, var(--accent) 14%, transparent) 0%, transparent 70%),
+  var(--bg);background-attachment:fixed;min-height:100vh}
+body[data-brand="Lucia"]::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.5;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cg fill='none' stroke='%23B89B72' stroke-opacity='.10' stroke-width='1'%3E%3Cpath d='M20 70c30-26 70-26 100 0'/%3E%3Cpath d='M34 62l-6-12M52 54l-3-13M70 51v-13M88 54l3-13M106 62l6-12'/%3E%3Cpath d='M120 190c30-26 70-26 100 0'/%3E%3Cpath d='M134 182l-6-12M152 174l-3-13M170 171v-13M188 174l3-13M206 182l6-12'/%3E%3C/g%3E%3C/svg%3E")}
+main{position:relative;z-index:1}
+.brand{position:relative;padding:34px 0 8px;margin:0 0 30px}
+.brand::before{content:"";position:absolute;left:50%;top:0;width:200px;height:150px;transform:translateX(-50%);
+  border:1px solid color-mix(in srgb, var(--accent) 40%, transparent);border-bottom:none;border-radius:100px 100px 0 0;
+  background:linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,0));z-index:-1}
+.brand .tag{display:flex;align-items:center;justify-content:center;gap:10px}
+.brand .tag::before,.brand .tag::after{content:"";width:22px;height:1px;background:var(--accent);opacity:.6}
+.brand .store{display:inline-block;margin-top:14px;padding:3px 14px;border-radius:999px;background:rgba(255,255,255,.7);border:1px solid var(--line)}
+.card{background:rgba(255,255,255,.82);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-color:rgba(255,255,255,.9);
+  border-radius:20px;box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 18px 40px -28px rgba(62,58,54,.45)}
+.important{background:linear-gradient(160deg, color-mix(in srgb, var(--soft) 92%, #fff), var(--soft))}
+.menu-card{position:relative;overflow:hidden;padding-top:22px}
+.menu-card::after{content:"";position:absolute;right:-30px;top:-30px;width:120px;height:120px;border-radius:50%;
+  background:radial-gradient(circle, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%)}
+.menu-card .mh{display:flex;align-items:center;gap:12px;margin-bottom:2px}
+.menu-card .ic{flex:none;width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(145deg,#fff, var(--soft));border:1px solid color-mix(in srgb, var(--accent) 35%, transparent);color:var(--accent)}
+.menu-card .ic svg{width:24px;height:24px}
+.menu-card .desc{padding-left:54px}
+.assure{display:flex;flex-wrap:wrap;gap:8px;margin:-8px 0 24px}
+.assure span{font-size:11.5px;letter-spacing:.04em;color:var(--ink);background:rgba(255,255,255,.75);border:1px solid var(--line);border-radius:999px;padding:4px 12px}
+.assure span::before{content:"✦";color:var(--accent);margin-right:6px;font-size:10px}
+.btn:not(.ghost){background:linear-gradient(180deg, color-mix(in srgb, var(--ink) 88%, #fff), var(--ink));box-shadow:0 10px 22px -14px rgba(62,58,54,.8)}
+.btn.ghost{background:rgba(255,255,255,.7)}
+.progress{height:4px;background:rgba(255,255,255,.8)}
+.progress i{background:linear-gradient(90deg, color-mix(in srgb, var(--accent) 60%, #fff), var(--accent))}
+.choice,.chip,input[type=text],input[type=tel],textarea,.agree,.sigwrap{background:rgba(255,255,255,.92)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.done .rise{opacity:1}.done .seal .ring,.done .seal .tick{stroke-dashoffset:0}}
 </style>
 </head>
@@ -180,7 +216,7 @@ const fresh = () => ({ menu: null, visit: null, step: 0, steps: [], customer: { 
   if (!/^[a-f0-9]{18}$/.test(code) || !CONFIG.supabaseUrl) return fatal("店舗のQRコードから開いてください。");
   try { form = await rpc("get_store_form", { p_code: code }); } catch { return fatal("通信できませんでした。電波の良い場所で再度お試しください。"); }
   if (!form) return fatal(ERR.invalid_store);
-  applyTheme(form.theme || {});
+  applyTheme(form.theme || {}); document.body.dataset.brand = form.brand || "";
   document.title = `${form.brand} 施術同意書`;
   S = fresh(); home();
 })();
@@ -197,15 +233,23 @@ function brandHead() {
   return `<div class="brand"><div class="mark">${esc(t.wordmark || form.brand)}</div>${t.tagline ? `<div class="tag">${esc(t.tagline)}</div>` : ""}<div class="store">${esc(form.store)}</div></div>`;
 }
 
+const MENU_ICONS = {
+  lash: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3 13c5-5 13-5 18 0"/><path d="M3 13c5 4 13 4 18 0"/><path d="M6 10L4.5 7.5M9 8.6l-.8-2.8M12 8.2V5.3M15 8.6l.8-2.8M18 10l1.5-2.5"/><circle cx="12" cy="13" r="2"/></svg>`,
+  curl: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3 15c5-4 13-4 18 0"/><path d="M6 13.2c-.5-2.5.5-4.5 2.2-5.2M10 12.2c-.2-2.6.9-4.6 2.6-5.2M14 12.2c.2-2.6 1.4-4.4 3-4.8M17.6 13.3c.6-2 1.6-3.3 2.9-3.6"/></svg>`,
+  brow: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3 12c3-3.6 8-4.8 13-3.6 2 .5 3.6 1.4 5 2.6"/><path d="M3 12c4-2 9-2.4 13-1.4"/><path d="M6 17c3-2 9-2 12 0" opacity=".5"/></svg>`,
+  hair: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M7 21c-2-4-2-9 1-13 2.5-3.2 6.5-3.6 9-1 2.2 2.3 2.4 6.2 1 9.5"/><path d="M10 21c-1.4-3.6-1-7.4 1.2-10M14 21c.4-3 1.6-5.4 3.2-7"/></svg>`,
+};
+const menuIcon = n => MENU_ICONS[/エクステ/.test(n) ? "lash" : /パーマ|リフト/.test(n) ? "curl" : /眉|ブロウ/.test(n) ? "brow" : /ヘア|髪/.test(n) ? "hair" : "lash"];
 /* ===== トップ ===== */
 function home() {
   S = fresh(); nav.hidden = true; history.replaceState({ v: 0 }, "");
   app.innerHTML = brandHead() + `
     <h1>施術同意書</h1>
-    <p class="lead">安心して施術をお受けいただくために、内容をご確認のうえご署名をお願いいたします。所要時間は約3分です。</p>
+    <p class="lead">安心して施術をお受けいただくために、内容をご確認のうえご署名をお願いいたします。</p>
+    <div class="assure"><span>約3分で完了</span><span>ログイン不要</span><span>情報は暗号化して保管</span></div>
     ${form.menus.map((m, i) => `
       <section class="card menu-card">
-        <h2>${esc(m.name)}</h2><div class="desc">${esc(m.description || "")}</div>
+        <div class="mh"><span class="ic">${menuIcon(m.name)}</span><h2 style="margin:0">${esc(m.name)}</h2></div><div class="desc">${esc(m.description || "")}</div>
         <button class="btn" type="button" data-m="${i}" data-v="first">はじめてのお客様</button>
         <button class="btn ghost" type="button" data-m="${i}" data-v="repeat">2回目以降のお客様 <small>かんたん入力</small></button>
       </section>`).join("")}
