@@ -217,7 +217,7 @@ function loginView(msg, ok) {
     e.preventDefault();
     try {
       saveSess(toSess(await api("/auth/v1/token?grant_type=password", { email: $("#em").value, password: $("#pw").value }, false)));
-      mfaStep();
+      boot();
     } catch { loginView("メールアドレスまたはパスワードが正しくありません。"); }
   };
   $("#fg").onclick = recoverView;
@@ -245,7 +245,7 @@ function setPasswordView(kind) {
     const a = $("#p1").value, b = $("#p2").value;
     if (a !== b) return $("#pmsg").innerHTML = `<div class="err">2回の入力が一致しません。</div>`;
     if (a.length < 10 || !/[A-Za-z]/.test(a) || !/\d/.test(a)) return $("#pmsg").innerHTML = `<div class="err">10文字以上で、英字と数字を混ぜてください。</div>`;
-    try { await http("PUT", "/auth/v1/user", { password: a }); mfaStep(); }
+    try { await http("PUT", "/auth/v1/user", { password: a }); boot(); }
     catch (er) { $("#pmsg").innerHTML = `<div class="err">${esc(er.message)}</div>`; }
   };
 }
@@ -263,7 +263,7 @@ async function mfaEnrollView() {
   let f; try { f = await api("/auth/v1/factors", { factor_type: "totp" }); } catch (e) { return loginView(e.message); }
   const qr = f.totp && String(f.totp.qr_code || "").startsWith("data:image/svg+xml") ? f.totp.qr_code : "";
   card(`<h1>2段階認証の設定</h1>
-    <p class="m">お客様情報を守るため、ログインには認証アプリが必要です。最初の1回だけ設定します。</p>
+    <p class="m">店長以上の権限はお客様情報の出力などができるため、ログインに認証アプリが必要です。最初の1回だけ設定します。</p>
     <ol class="m" style="padding-left:1.2em;text-align:left"><li>スマホに認証アプリ（Google Authenticator など）を入れる</li>
       <li>アプリでこのQRコードを読み取る</li><li>アプリに表示された6桁の数字を入力する</li></ol>
     ${qr ? `<img id="mqr" alt="認証アプリ用QRコード" src="${qr}" style="width:180px;height:180px;display:block;margin:10px auto;background:#fff;border-radius:8px">` : ""}
@@ -305,9 +305,10 @@ async function boot() {
     return setPasswordView(h.get("type"));
   }
   if (!sess) return loginView();
-  if (tokenAal(sess.access) !== "aal2") return mfaStep();
   try { ctx = await rpc("staff_context"); } catch (e) { return loginView(e.message); }
   if (!ctx.me) { logout(); return loginView("このアカウントは利用できません。管理者に確認してください。"); }
+  // 2段階認証は店長以上のみ必須（スタッフはパスワードのみ）
+  if (myRank() >= RANK.manager && tokenAal(sess.access) !== "aal2") { ctx = null; return mfaStep(); }
   shell(); show();
 }
 
