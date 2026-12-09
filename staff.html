@@ -177,6 +177,19 @@ const ERRJ = { forbidden: "この操作の権限がありません。", user_not
   cannot_change_self: "自分自身の権限は変更できません。", invalid_image: "画像ファイルを選んでください。", invalid_image_size: "画像が大きすぎるか小さすぎます。",
   too_many_photos: "1回の施術に保存できる写真は12枚までです。", not_found: "見つかりませんでした。" };
 
+// Supabaseの英語のエラーを日本語に
+function authJa(m) {
+  const t = [[/weak and easy to guess|pwned|leaked/i, "このパスワードは過去に流出した、または推測されやすいパスワードのため使えません。別のパスワードにしてください（例：店名や誕生日・連番は避ける）。"],
+    [/should be at least|too short/i, "パスワードが短すぎます。8文字以上にしてください。"],
+    [/should contain|characters? of each/i, "パスワードには英字と数字の両方を入れてください。"],
+    [/same.*(old|current) password|different from the old/i, "前と同じパスワードは使えません。別のパスワードにしてください。"],
+    [/invalid login credentials/i, "メールアドレスまたはパスワードが違います。"],
+    [/email not confirmed/i, "メールアドレスの確認がまだです。届いたメールのリンクを開いてください。"],
+    [/rate limit|too many/i, "操作が続いたため、しばらく時間をおいてからお試しください。"],
+    [/expired|invalid.*(token|link)/i, "リンクの有効期限が切れています。管理者にメールの再送を依頼してください。"]];
+  for (const [re, ja] of t) if (re.test(m)) return ja;
+  return m;
+}
 /* ===== ログイン状態（タブを閉じると消える） ===== */
 let sess = (() => { try { return JSON.parse(sessionStorage.getItem("ls_sess") || "null"); } catch { return null; } })();
 const saveSess = s => { sess = s; s ? sessionStorage.setItem("ls_sess", JSON.stringify(s)) : sessionStorage.removeItem("ls_sess"); };
@@ -200,7 +213,7 @@ async function http(method, path, body, auth = true, retried = false) {
   const data = await res.json().catch(() => null);
   if (res.status === 401 && auth && sess && !retried && await refreshSess()) return http(method, path, body, auth, true);
   if (res.status === 401 && auth) { logout(); throw new Error("セッションが切れました。再度ログインしてください。"); }
-  if (!res.ok) { const m = (data && (data.message || data.error_description || data.msg)) || "エラーが発生しました"; throw new Error(ERRJ[m.split(":")[0]] || m); }
+  if (!res.ok) { const m = (data && (data.message || data.error_description || data.msg)) || "エラーが発生しました"; throw new Error(ERRJ[m.split(":")[0]] || authJa(m)); }
   return data;
 }
 async function refreshSess() {
