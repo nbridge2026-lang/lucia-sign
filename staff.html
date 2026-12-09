@@ -267,7 +267,7 @@ async function mfaEnrollView() {
   let f; try { f = await api("/auth/v1/factors", { factor_type: "totp" }); } catch (e) { return loginView(e.message); }
   const qr = f.totp && String(f.totp.qr_code || "").startsWith("data:image/svg+xml") ? f.totp.qr_code : "";
   card(`<h1>2段階認証の設定</h1>
-    <p class="m">店長以上の権限はお客様情報の出力などができるため、ログインに認証アプリが必要です。最初の1回だけ設定します。</p>
+    <p class="m">代表アカウントは全店舗の情報を扱えるため、ログインに認証アプリが必要です。最初の1回だけ設定します。</p>
     <ol class="m" style="padding-left:1.2em;text-align:left"><li>スマホに認証アプリ（Google Authenticator など）を入れる</li>
       <li>アプリでこのQRコードを読み取る</li><li>アプリに表示された6桁の数字を入力する</li></ol>
     ${qr ? `<img id="mqr" alt="認証アプリ用QRコード" src="${qr}" style="width:180px;height:180px;display:block;margin:10px auto;background:#fff;border-radius:8px">` : ""}
@@ -311,8 +311,8 @@ async function boot() {
   if (!sess) return loginView();
   try { ctx = await rpc("staff_context"); } catch (e) { return loginView(e.message); }
   if (!ctx.me) { logout(); return loginView("このアカウントは利用できません。管理者に確認してください。"); }
-  // 2段階認証は店長以上のみ必須（スタッフはパスワードのみ）
-  if (myRank() >= RANK.manager && tokenAal(sess.access) !== "aal2") { ctx = null; return mfaStep(); }
+  // 2段階認証は代表（owner）のみ必須
+  if (myRank() >= RANK.owner && tokenAal(sess.access) !== "aal2") { ctx = null; return mfaStep(); }
   shell(); show();
 }
 
