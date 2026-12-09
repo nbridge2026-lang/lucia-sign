@@ -307,7 +307,7 @@ function home() {
         <button class="btn" type="button" data-m="${i}" data-v="first">はじめてのお客様</button>
         <button class="btn ghost" type="button" data-m="${i}" data-v="repeat">2回目以降のお客様 <small>かんたん入力</small></button>
       </section>`).join("")}
-    <div class="foot">ご記入内容は施術とご連絡のためにのみ使用し、厳重に管理します。<br><a href="${privacyUrl()}" target="_blank" rel="noopener">プライバシーポリシー</a></div>`;
+    <div class="foot">ご記入内容は施術とご連絡のためにのみ使用し、厳重に管理します。<br><a href="${privacyUrl()}" target="_blank" rel="noopener">プライバシーポリシー</a>${(form.theme || {}).phone ? `<br>お問い合わせ：<a href="tel:${esc(form.theme.phone.replace(/[^\d+]/g, ""))}">${esc(form.theme.phone)}</a>` : ""}</div>`;
   app.querySelectorAll("[data-m]").forEach(b => b.onclick = () => start(+b.dataset.m, b.dataset.v));
   window.scrollTo(0, 0);
 }
