@@ -240,7 +240,7 @@ function recoverView() {
 // 招待メール・再設定メールのリンクから開いたとき
 function setPasswordView(kind) {
   card(`<form id="pf"><h1>${kind === "invite" ? "ようこそ" : "パスワード再設定"}</h1>
-    <p class="m">新しいパスワードを決めてください（10文字以上。英字と数字を混ぜてください）。</p>
+    <p class="m">新しいパスワードを決めてください（8文字以上。英字と数字を混ぜてください）。</p>
     <input id="p1" type="password" autocomplete="new-password" placeholder="新しいパスワード" required>
     <input id="p2" type="password" autocomplete="new-password" placeholder="もう一度入力" required>
     <div id="pmsg"></div><button class="btn" type="submit">設定する</button></form>`);
@@ -248,7 +248,7 @@ function setPasswordView(kind) {
     e.preventDefault();
     const a = $("#p1").value, b = $("#p2").value;
     if (a !== b) return $("#pmsg").innerHTML = `<div class="err">2回の入力が一致しません。</div>`;
-    if (a.length < 10 || !/[A-Za-z]/.test(a) || !/\d/.test(a)) return $("#pmsg").innerHTML = `<div class="err">10文字以上で、英字と数字を混ぜてください。</div>`;
+    if (a.length < 8 || !/[A-Za-z]/.test(a) || !/\d/.test(a)) return $("#pmsg").innerHTML = `<div class="err">8文字以上で、英字と数字を混ぜてください。</div>`;
     try { await http("PUT", "/auth/v1/user", { password: a }); boot(); }
     catch (er) { $("#pmsg").innerHTML = `<div class="err">${esc(er.message)}</div>`; }
   };
