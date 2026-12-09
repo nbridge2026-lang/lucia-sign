@@ -107,6 +107,11 @@ dialog img{max-width:100%;max-height:75vh;display:block;margin:0 auto}
 .chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
 .kf{margin-top:12px}
 .kf .kl{font-size:12.5px;color:var(--sub);margin-bottom:4px}
+.kf .other{margin-top:6px;max-width:260px}
+.kf .other[hidden]{display:none}
+.prev{background:var(--soft);border-radius:12px;padding:12px 14px;margin:12px 0}
+.prev .h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.karte.latest{background:color-mix(in srgb,var(--soft) 60%,#fff);border-radius:0 12px 12px 0;padding:10px 14px}
 /* 手書きメモ */
 .sk{position:fixed;inset:0;z-index:50;background:#F4EEE5;display:flex;flex-direction:column}
 .sk .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:10px 12px;background:#fff;border-bottom:1px solid var(--line)}
@@ -523,10 +528,16 @@ const KFIELDS = [
   { k: "長さ", for: "ext", multi: true, opts: ["7mm", "8mm", "9mm", "10mm", "11mm", "12mm", "13mm"] },
   { k: "太さ", for: "ext", opts: ["0.07", "0.10", "0.12", "0.15", "0.18", "0.20"] },
   { k: "本数", for: "ext", opts: ["60本", "80本", "100本", "120本", "140本", "160本", "付け放題"] },
-  { k: "ロッド", for: "perm", opts: ["S", "M", "L", "LL"] },
-  { k: "1剤", for: "perm brow", opts: ["3分", "4分", "5分", "6分", "7分", "8分", "10分"] },
-  { k: "2剤", for: "perm brow", opts: ["3分", "4分", "5分", "6分", "8分"] },
-  { k: "仕上がり", for: "perm brow", opts: ["ナチュラル", "しっかり", "ふんわり"] },
+  // まつげパーマ・ラッシュリフト（2026-12 現場打ち合わせで変更）
+  { k: "1剤", for: "perm", opts: ["8分", "9分", "10分", "11分", "12分"], other: true },
+  { k: "2剤", for: "perm", opts: ["9分", "10分", "11分", "12分", "13分", "14分", "15分"], other: true },
+  { k: "ロッド", for: "perm", type: "text", ph: "例：Lカール M／ラッシュアップ 2" },
+  { k: "仕上がりデザイン", for: "perm", opts: ["立ち上げ", "カール"], other: true },
+  { k: "目尻デザイン", for: "perm", opts: ["流す", "跳ね上げ"], other: true },
+  // 眉（ハリウッドブロウリフト）は従来どおり
+  { k: "1剤", for: "brow", opts: ["3分", "4分", "5分", "6分", "7分", "8分", "10分"] },
+  { k: "2剤", for: "brow", opts: ["3分", "4分", "5分", "6分", "8分"] },
+  { k: "仕上がり", for: "brow", opts: ["ナチュラル", "しっかり", "ふんわり"] },
   { k: "スタイル", for: "hair", opts: ["ショート", "ボブ", "ミディアム", "セミロング", "ロング"] },
   { k: "カラー剤", for: "hair", multi: true, opts: ["アルカリ", "酸性", "ノンジアミン", "白髪染め", "ヘナ"] },
   { k: "トーン", for: "hair", opts: ["6", "7", "8", "9", "10", "11", "12", "13", "14以上"] },
@@ -547,14 +558,14 @@ async function customer(id) {
   if (stale(seq)) return;
   const flags = c.consents.filter(k => k.needs_review).flatMap(k => k.review_reasons);
   const sns = c.consents[0] ? c.consents[0].sns : null;
-  V().innerHTML = `<div class="toolbar"><button class="btn ghost sm" id="bk">‹ 一覧へ</button><div class="sp" style="flex:1"></div><button class="btn sm" id="newK">＋ カルテを書く</button></div>
+  V().innerHTML = `<div class="toolbar"><button class="btn ghost sm" id="bk">‹ 一覧へ</button><div class="sp" style="flex:1"></div>${c.karte.length ? `<button class="btn ghost sm" id="newK">＋ 白紙から</button><button class="btn sm" id="copyK">＋ 前回を複製して書く</button>` : `<button class="btn sm" id="newK">＋ カルテを書く</button>`}</div>
     <div class="sheet"><h1>${esc(c.name)}</h1><div class="meta">${esc(c.name_kana || "")}｜${esc(c.phone || "")}｜初回登録 ${fmtD(c.created_at)}</div>
       ${c.postal_code || c.address ? `<div class="meta">${c.postal_code ? "〒" + esc(c.postal_code.replace(/^(\d{3})(\d{4})$/, "$1-$2")) + " " : ""}${esc(c.address || "")}</div>` : ""}
       ${flags.length ? `<div class="alert"><b>注意事項</b>：${[...new Set(flags)].map(esc).join("／")}</div>` : ""}
       ${sns ? `<div class="meta" style="margin-top:8px">写真のSNS掲載：<b>${{ ok: "掲載可", face_ng: "顔が写らなければ可", ng: "掲載不可" }[sns] || "—"}</b>（最新の同意書より）</div>` : ""}
       <div id="kform"></div>
       <h2>カルテ・施術履歴</h2>
-      ${c.karte.length ? c.karte.map(k => `<div class="karte" data-k="${k.id}">
+      ${c.karte.length ? c.karte.map((k, i) => `<div class="karte${i === 0 ? " latest" : ""}" data-k="${k.id}">${i === 0 ? `<div class="m" style="margin-bottom:2px">前回の施術</div>` : ""}
           <div><b>${fmtD(k.visit_date)}</b>　${esc(k.menu_name || "")}<span class="m">｜${esc(k.store)}｜${esc(k.staff || "")}</span></div>
           ${Object.entries(k.details || {}).length ? `<table class="kv">${Object.entries(k.details).map(([a, b]) => `<tr><th>${esc(a)}</th><td>${esc(b)}</td></tr>`).join("")}</table>` : ""}
           ${k.note ? `<p style="margin:6px 0;font-size:14px;white-space:pre-wrap">${esc(k.note)}</p>` : ""}
@@ -563,17 +574,19 @@ async function customer(id) {
             <button class="btn sm" data-sketch>✎ 手書きメモ</button>
             <label class="btn ghost sm" style="cursor:pointer">ビフォー写真<input type="file" accept="image/*" capture="environment" hidden data-up="before"></label>
             <label class="btn ghost sm" style="cursor:pointer">アフター写真<input type="file" accept="image/*" capture="environment" hidden data-up="after"></label>
-            <button class="btn ghost sm" data-edit>編集</button><button class="btn ghost sm" data-hist>変更履歴</button></div>
+            <button class="btn ghost sm" data-copy>この内容で新しいカルテ</button><button class="btn ghost sm" data-edit>編集</button><button class="btn ghost sm" data-hist>変更履歴</button></div>
           <div class="upmsg"></div></div>`).join("") : `<div class="m">まだカルテはありません。「＋ カルテを書く」から記録できます。</div>`}
       <h2>同意書</h2>${c.consents.map(k => `<button class="row" data-cs="${k.id}"><span class="t">${fmt(k.signed_at)}</span><span>${esc(k.menu)}<span class="pill">${k.visit_type === "first" ? "初回" : "再来"}</span>${k.needs_review ? `<span class="pill warn">要確認</span>` : ""}<div class="m">${esc(k.store)}｜受付 ${esc(k.receipt)}</div></span><span class="m">›</span></button>`).join("") || `<div class="m">同意書はありません。</div>`}
     </div>`;
   $("#bk").onclick = () => { nav(); custView(); };
   $("#newK").onclick = () => karteForm(c, null);
+  if ($("#copyK")) $("#copyK").onclick = () => karteForm(c, null, c.karte[0]);
   V().querySelectorAll("[data-cs]").forEach(b => b.onclick = () => { view.tab = "list"; root.querySelectorAll("[data-tab]").forEach(x => x.setAttribute("aria-selected", x.dataset.tab === "list")); detail(b.dataset.cs); });
   V().querySelectorAll("[data-p]").forEach(b => b.onclick = () => showPhoto(b.dataset.p, b.dataset.store, b.dataset.kind, () => customer(id)));
   V().querySelectorAll(".karte").forEach(el => {
     const k = c.karte.find(x => x.id === el.dataset.k);
     el.querySelector("[data-edit]").onclick = () => karteForm(c, k);
+    el.querySelector("[data-copy]").onclick = () => karteForm(c, null, k);
     el.querySelector("[data-hist]").onclick = () => karteHistory(k.id);
     el.querySelector("[data-sketch]").onclick = () => openSketch(k.id, () => customer(id), isHairStore(k.store_id) ? "head" : "eyes");
     el.querySelectorAll("[data-up]").forEach(inp => inp.onchange = async () => {
@@ -585,25 +598,37 @@ async function customer(id) {
   });
 }
 
-function karteForm(c, k) {
-  const d = { ...((k && k.details) || {}) };
+// k=編集するカルテ／src=複製元のカルテ（前回の内容を引き継いで新規作成）
+function karteForm(c, k, src) {
+  const base = k || src;
+  const d = { ...((base && base.details) || {}) };
   const stores = c.stores.length ? c.stores : ctx.stores;
-  let storeId = k ? k.store_id : stores[0].id;
-  let menus = k && k.menu_name ? k.menu_name.split("・") : [];
-  const chips = (key, opts, multi) => {
-    const cur = multi ? String(d[key] || "").split("・").filter(Boolean) : [d[key]];
-    return `<div class="chips" data-key="${esc(key)}" data-multi="${multi ? 1 : ""}">${opts.map(o =>
-      `<button type="button" class="chip" aria-pressed="${cur.includes(o)}" data-v="${esc(o)}">${esc(o)}</button>`).join("")}</div>`;
+  let storeId = base ? base.store_id : stores[0].id;
+  let menus = base && base.menu_name ? base.menu_name.split("・") : [];
+  // ロッドは種類が多いので、このお客様の過去の入力を候補に出す
+  const pastRods = [...new Set(c.karte.map(x => (x.details || {})["ロッド"]).filter(Boolean))];
+  const chips = (f) => {
+    const key = f.k, cur = f.multi ? String(d[key] || "").split("・").filter(Boolean) : [d[key]];
+    const otherVal = !f.multi && f.other && d[key] && !f.opts.includes(d[key]) ? d[key] : "";
+    return `<div class="chips" data-key="${esc(key)}" data-multi="${f.multi ? 1 : ""}">${f.opts.map(o =>
+      `<button type="button" class="chip" aria-pressed="${cur.includes(o)}" data-v="${esc(o)}">${esc(o)}</button>`).join("")}${f.other ?
+      `<button type="button" class="chip" data-other aria-pressed="${!!otherVal}">その他</button>` : ""}</div>${f.other ?
+      `<input class="other" data-other-in placeholder="内容を入力" value="${esc(otherVal)}" ${otherVal ? "" : "hidden"}>` : ""}`;
   };
-  $("#kform").innerHTML = `<div class="card" style="margin-top:14px"><b>${k ? "カルテを編集" : "新しいカルテ"}</b>
+  const field = f => f.type === "text"
+    ? `<input data-tkey="${esc(f.k)}" list="dl_${esc(f.k)}" placeholder="${esc(f.ph || "")}" value="${esc(d[f.k] || "")}" style="max-width:320px">
+       <datalist id="dl_${esc(f.k)}">${pastRods.map(r => `<option value="${esc(r)}">`).join("")}</datalist>`
+    : chips(f);
+  $("#kform").innerHTML = `<div class="card" style="margin-top:14px"><b>${k ? "カルテを編集" : src ? `新しいカルテ（${fmtD(src.visit_date)}の内容を複製）` : "新しいカルテ"}</b>${src ? `<div class="m">前回の内容を引き継いでいます。変わったところだけ直してください。</div>` : ""}
     <div class="form-grid" style="margin-top:10px">
       <label>来店日<input type="date" id="kd" value="${k ? k.visit_date : today()}"></label>
       <label>店舗<select id="ks">${stores.map(s => `<option value="${s.id}" ${s.id === storeId ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
     </div>
     <div class="kf"><div class="kl" id="kml">施術メニュー</div><div class="chips" id="kmc"></div></div>
-    ${KFIELDS.map(f => `<div class="kf" data-for="${f.for || ""}"><div class="kl">${esc(f.k)}${f.multi ? `<span class="m">（複数可）</span>` : ""}</div>${chips(f.k, f.opts, f.multi)}</div>`).join("")}
+    ${KFIELDS.map(f => `<div class="kf" data-for="${f.for || ""}"><div class="kl">${esc(f.k)}${f.multi ? `<span class="m">（複数可）</span>` : ""}${f.type === "text" ? `<span class="m">（自由入力）</span>` : ""}</div>${field(f)}</div>`).join("")}
     <div class="kf"><div class="kl">料金</div><div style="display:flex;align-items:center;gap:6px"><input id="kp" inputmode="numeric" pattern="[0-9]*" style="max-width:160px" value="${esc(String(d["料金"] || "").replace(/[^\d]/g, ""))}" placeholder="例：6600"><span>円</span></div></div>
-    <label class="m" style="display:block;margin-top:10px">メモ（ご要望・仕上がり・次回への申し送りなど）<textarea id="kn" maxlength="2000">${esc(k ? k.note || "" : "")}</textarea></label>
+    <label class="m" style="display:block;margin-top:10px">施術メモ（毛質・薬剤の反応・仕上がり・ご要望・次回の注意点など）<textarea id="kn" maxlength="2000" rows="5" placeholder="例：毛質細め。1剤10分で十分。目尻は流しを希望。次回は2剤を1分短く">${esc(k ? k.note || "" : "")}</textarea></label>
+    ${src && src.note ? `<div class="prev" style="margin-top:6px"><div class="m">前回のメモ（${fmtD(src.visit_date)}）</div><div style="font-size:13.5px;white-space:pre-wrap">${esc(src.note)}</div><button type="button" class="btn ghost sm" id="kcopyNote" style="margin-top:6px">前回のメモを書き写す</button></div>` : ""}
     ${k ? "" : `<label class="m" style="display:flex;align-items:center;gap:6px;margin-top:8px"><input type="checkbox" id="ksk" checked style="width:18px;height:18px;min-height:auto">保存したらイラストに手書きでメモする</label>`}
     <div class="toolbar" style="margin-top:10px"><button class="btn sm" id="ksave">保存</button><button class="btn ghost sm" id="kcancel">キャンセル</button></div><div id="kmsg"></div></div>`;
   const form = $("#kform");
@@ -632,19 +657,25 @@ function karteForm(c, k) {
   form.querySelectorAll(".chips[data-key]").forEach(g => g.querySelectorAll(".chip").forEach(b => b.onclick = () => {
     if (g.dataset.multi) b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true");
     else { const on = b.getAttribute("aria-pressed") !== "true"; g.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", on); }
+    const oi = g.nextElementSibling && g.nextElementSibling.matches("[data-other-in]") ? g.nextElementSibling : null;
+    if (oi) { const show = !!g.querySelector('[data-other][aria-pressed="true"]'); oi.hidden = !show; if (show && b.hasAttribute("data-other")) oi.focus(); }
   }));
+  if ($("#kcopyNote")) $("#kcopyNote").onclick = () => { const t = $("#kn"); t.value = (t.value ? t.value + "\n" : "") + src.note; t.focus(); };
   renderMenus();
   form.scrollIntoView({ behavior: "smooth" });
   $("#kcancel").onclick = () => form.innerHTML = "";
   $("#ksave").onclick = async () => {
     const details = {};
-    // 以前の入力形式（カール・デザイン等）の値は残す
-    Object.entries(d).forEach(([key, v]) => { if (!KFIELDS.some(f => f.k === key) && key !== "料金") details[key] = v; });
+    // 編集時は、いまの画面に出ていない項目（以前の入力形式やメニュー外の項目）の値をそのまま残す
+    const shown = new Set([...form.querySelectorAll(".kf:not([hidden]) [data-key], .kf:not([hidden]) [data-tkey]")].map(x => x.dataset.key || x.dataset.tkey));
+    if (k) Object.entries(d).forEach(([key, v]) => { if (!shown.has(key) && key !== "料金") details[key] = v; });
     form.querySelectorAll(".chips[data-key]").forEach(g => {
       if (g.closest(".kf").hidden) return;
-      const v = [...g.querySelectorAll('.chip[aria-pressed="true"]')].map(b => b.dataset.v).join("・");
+      const oi = g.nextElementSibling && g.nextElementSibling.matches("[data-other-in]") ? g.nextElementSibling : null;
+      const v = [...g.querySelectorAll('.chip[aria-pressed="true"]')].map(b => b.hasAttribute("data-other") ? ((oi && oi.value.trim()) || "その他") : b.dataset.v).join("・");
       if (v) details[g.dataset.key] = v;
     });
+    form.querySelectorAll("[data-tkey]").forEach(i => { if (!i.closest(".kf").hidden && i.value.trim()) details[i.dataset.tkey] = i.value.trim(); });
     const price = $("#kp").value.replace(/[^\d]/g, "");
     if (price) details["料金"] = Number(price).toLocaleString("ja-JP") + "円";
     try {

@@ -77,9 +77,18 @@ input:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 
 .agree[aria-checked=true]{background:var(--accent);color:#fff}
 .agree[aria-checked=true] .box{background:#fff}
 .agree[aria-checked=true] .box::after{content:"";width:6px;height:11px;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
-.sigwrap{position:relative;border:1px solid var(--line);border-radius:12px;background:#fff;height:200px;touch-action:none}
+.sigwrap{position:relative;border:1.5px solid color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:14px;background:#fff;height:clamp(220px,34vh,340px);touch-action:none;-webkit-user-select:none;user-select:none;overscroll-behavior:contain}
+.sigtools{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:6px}
+.bigsig{background:none;border:1px solid var(--line);border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;color:var(--ink);background:#fff;cursor:pointer}
+.sigfull{position:fixed;inset:0;z-index:50;background:#fff;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom))}
+.sigfull .hd{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;color:var(--sub);padding:2px 4px 8px}
+.sigfull .pad{position:relative;flex:1;border:1.5px dashed color-mix(in srgb,var(--accent) 55%,var(--line));border-radius:16px;touch-action:none;overscroll-behavior:contain}
+.sigfull canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.sigfull .ft{display:grid;grid-template-columns:1fr 2fr;gap:10px;padding-top:10px}
+body.sig-lock{overflow:hidden;position:fixed;width:100%}
 .sigwrap canvas{width:100%;height:100%;display:block;border-radius:12px}
 .sigwrap .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#C9BFB1;font-size:14px;pointer-events:none}
+.sigwrap .ph[hidden]{display:none}
 .sigline{position:absolute;left:20px;right:20px;bottom:44px;border-bottom:1px dashed var(--line);pointer-events:none}
 .linkbtn{background:none;border:none;color:var(--sub);font:inherit;font-size:13px;text-decoration:underline;padding:8px 0;cursor:pointer}
 .datebox{font-size:15px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
@@ -409,7 +418,7 @@ function stepSign() {
       <div class="field"><span class="l" style="display:block;font-size:14px;margin-bottom:6px">日付</span><div class="datebox">${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日</div></div>
       <div class="field" style="margin-bottom:0"><span class="l" style="display:block;font-size:14px;margin-bottom:6px">ご署名<span class="req">必須</span></span>
         <div class="sigwrap"><canvas id="sig" aria-label="署名欄"></canvas><div class="sigline"></div><div class="ph" id="ph">ここに指でお名前をお書きください</div></div>
-        <button type="button" class="linkbtn" id="clear">書き直す</button>${errHtml("sig")}${errHtml("submit")}</div></section>`;
+        <div class="sigtools"><button type="button" class="linkbtn" id="clear">書き直す</button><button type="button" class="bigsig" id="bigsig">⤢ 大きな画面で書く</button></div>${errHtml("sig")}${errHtml("submit")}</div></section>`;
 }
 
 /* ===== 入力の反映 ===== */
@@ -452,26 +461,71 @@ function bind(st) {
   if (st.k === "sign") setupSig();
 }
 
-/* ===== 署名 ===== */
+/* ===== 署名（指・ペンどちらでも。なめらかな線で描く） ===== */
 let sigDirty = false;
-function setupSig() {
-  const cv = $("#sig"), wrap = cv.parentElement, ph = $("#ph");
-  const dpr = Math.max(1, window.devicePixelRatio || 1);
-  const size = () => { cv.width = wrap.clientWidth * dpr; cv.height = wrap.clientHeight * dpr; };
-  size(); sigDirty = false; S.sig = null;
-  const ctx = cv.getContext("2d");
-  ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#2b2724"; ctx.lineWidth = 2.6 * dpr;
-  let drawing = false, last = null, len = 0;
-  const pt = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * dpr, y: (e.clientY - r.top) * dpr }; };
-  cv.addEventListener("pointerdown", e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); drawing = true; last = pt(e); ph.hidden = true; });
-  cv.addEventListener("pointermove", e => {
-    if (!drawing) return; e.preventDefault();
-    const p = pt(e); ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke();
-    len += Math.hypot(p.x - last.x, p.y - last.y); last = p; if (len > 40 * dpr) sigDirty = true;
+function makePad(cv, onInk) {
+  const dpr = Math.max(1, window.devicePixelRatio || 1), g = cv.getContext("2d");
+  const fit = () => { const r = cv.getBoundingClientRect(); cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); setup(); };
+  const setup = () => { g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = "#2b2724"; };
+  let drawing = false, pts = [], len = 0, pid = null;
+  const pt = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * dpr, y: (e.clientY - r.top) * dpr, t: e.timeStamp }; };
+  const width = (a, b) => { const v = Math.hypot(b.x - a.x, b.y - a.y) / Math.max(1, b.t - a.t); return Math.max(1.6, Math.min(3.6, 3.6 - v * 0.9)) * dpr; };
+  cv.addEventListener("pointerdown", e => {
+    if (pid !== null) return;             // 2本目の指は無視（手のひらの誤反応対策）
+    e.preventDefault(); pid = e.pointerId; cv.setPointerCapture(pid); drawing = true; pts = [pt(e)];
+    g.beginPath(); g.fillStyle = "#2b2724"; g.arc(pts[0].x, pts[0].y, 1.4 * dpr, 0, 7); g.fill(); onInk && onInk(false);
   });
-  const end = () => { drawing = false; };
+  cv.addEventListener("pointermove", e => {
+    if (!drawing || e.pointerId !== pid) return; e.preventDefault();
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ev of evs) {
+      const p = pt(ev), a = pts[pts.length - 1]; pts.push(p);
+      if (pts.length < 3) continue;
+      const b = pts[pts.length - 3], m1 = { x: (b.x + a.x) / 2, y: (b.y + a.y) / 2 }, m2 = { x: (a.x + p.x) / 2, y: (a.y + p.y) / 2 };
+      g.beginPath(); g.lineWidth = width(a, p); g.moveTo(m1.x, m1.y); g.quadraticCurveTo(a.x, a.y, m2.x, m2.y); g.stroke();
+      len += Math.hypot(p.x - a.x, p.y - a.y);
+    }
+    if (len > 40 * dpr) onInk && onInk(true);
+  });
+  const end = e => { if (e.pointerId !== pid) return; drawing = false; pid = null; };
   cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
-  $("#clear").onclick = () => { ctx.clearRect(0, 0, cv.width, cv.height); sigDirty = false; len = 0; ph.hidden = false; };
+  ["touchstart", "touchmove"].forEach(t => cv.addEventListener(t, e => e.preventDefault(), { passive: false }));
+  fit();
+  return { clear() { g.clearRect(0, 0, cv.width, cv.height); len = 0; }, fit, canvas: cv };
+}
+function setupSig() {
+  const cv = $("#sig"), ph = $("#ph");
+  sigDirty = false; S.sig = null;
+  const pad = makePad(cv, ok => { ph.hidden = true; if (ok) sigDirty = true; });
+  $("#clear").onclick = () => { pad.clear(); sigDirty = false; ph.hidden = false; };
+  $("#bigsig").onclick = () => openBigSig(pad, ph);
+}
+// スマホでも書きやすい全画面の署名欄。決定すると元の署名欄に縮小して写す
+function openBigSig(small, ph) {
+  const ov = document.createElement("div"); ov.className = "sigfull";
+  ov.innerHTML = `<div class="hd"><span>枠いっぱいにお名前をお書きください<br><small>スマホは横向きにすると広く書けます</small></span><button type="button" class="linkbtn" data-x>書き直す</button></div>
+    <div class="pad"><canvas aria-label="署名欄（大）"></canvas></div>
+    <div class="ft"><button type="button" class="btn ghost" data-c>やめる</button><button type="button" class="btn" data-ok>この署名で決定</button></div>`;
+  document.body.appendChild(ov); document.body.classList.add("sig-lock");
+  let inked = false;
+  const big = makePad(ov.querySelector("canvas"), ok => { if (ok) inked = true; });
+  const onR = () => { big.fit(); big.clear(); inked = false; };
+  window.addEventListener("resize", onR);
+  const close = () => { window.removeEventListener("resize", onR); document.body.classList.remove("sig-lock"); ov.remove(); };
+  ov.querySelector("[data-x]").onclick = () => { big.clear(); inked = false; };
+  ov.querySelector("[data-c]").onclick = close;
+  ov.querySelector("[data-ok]").onclick = () => {
+    if (!inked) return;
+    const s = small.canvas, sg = s.getContext("2d"), b = big.canvas;
+    // 書いた部分だけを切り出して、元の署名欄いっぱいに収める
+    const d = b.getContext("2d").getImageData(0, 0, b.width, b.height).data;
+    let x0 = b.width, y0 = b.height, x1 = 0, y1 = 0;
+    for (let y = 0; y < b.height; y += 2) for (let x = 0; x < b.width; x += 2) if (d[(y * b.width + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    const m = 12, cw = Math.max(1, x1 - x0 + m * 2), ch = Math.max(1, y1 - y0 + m * 2);
+    const k = Math.min(s.width / cw, s.height / ch, 1.2) * 0.9, w = cw * k, h = ch * k;
+    small.clear(); sg.drawImage(b, x0 - m, y0 - m, cw, ch, (s.width - w) / 2, (s.height - h) / 2, w, h);
+    sigDirty = true; ph.hidden = true; close();
+  };
 }
 function exportSig() {
   const cv = $("#sig"), w = 720, h = Math.round(720 * cv.height / cv.width);
