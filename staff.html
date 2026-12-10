@@ -109,6 +109,23 @@ dialog img{max-width:100%;max-height:75vh;display:block;margin:0 auto}
 .kf .kl{font-size:12.5px;color:var(--sub);margin-bottom:4px}
 .kf .other{margin-top:6px;max-width:260px}
 .kf .other[hidden]{display:none}
+.cs{max-width:760px;margin:0 auto}
+.cs .who{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin:4px 0 14px}
+.cs .who h1{margin:0;font-size:24px;color:var(--ink)}
+.cs .sum{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.cs .sum span{font-size:13px;padding:5px 12px;border-radius:999px;background:#fff;border:1px solid var(--line)}
+.cs .sum .bad{background:#FBEBEB;border-color:#E9B8B2;color:#9A3A2E;font-weight:600}
+.cs h2{font-size:15px;margin:18px 0 8px;letter-spacing:.04em}
+.ci{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;font:inherit;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 8px;cursor:pointer}
+.ci.flag{border:2px solid #E0A096;background:#FFF6F4}
+.ci .ck{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff;margin-top:1px}
+.ci[aria-pressed=true] .ck{background:#3F8F5A;border-color:#3F8F5A}
+.ci[aria-pressed=true]{opacity:.72}
+.ci .q{font-size:13px;color:var(--sub);line-height:1.5}
+.ci .a{font-size:17px;font-weight:600;line-height:1.5;margin-top:2px}
+.ci.flag .a{color:#9A3A2E}
+.ci .a small{font-weight:400;color:var(--sub);font-size:13px}
+.cs .ok-all{font-size:13px;color:var(--sub)}
 .prev{background:var(--soft);border-radius:12px;padding:12px 14px;margin:12px 0}
 .prev .h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .karte.latest{background:color-mix(in srgb,var(--soft) 60%,#fff);border-radius:0 12px 12px 0;padding:10px 14px}
@@ -456,7 +473,7 @@ async function detail(id) {
   const st = ctx.stores.find(s => s.name === c.store), isMgr = st && st.manager;
   V().innerHTML = `<div class="toolbar noprint"><button class="btn ghost sm" id="bk">‹ 一覧へ</button><div class="sp" style="flex:1"></div>
       ${c.customer_id ? `<button class="btn ghost sm" id="toCust">お客様カルテへ</button>` : ""}
-      <button class="btn sm" id="pr">印刷・PDF保存</button></div>
+      <button class="btn ghost sm" id="pr">印刷・PDF保存</button><button class="btn sm" id="cs">カウンセリングを始める</button></div>
     <article class="sheet">
       <div class="meta">${esc(c.brand)}｜${esc(c.store)}</div>
       <h1>${esc(c.template.title)}</h1>
@@ -489,6 +506,7 @@ async function detail(id) {
     </article>`;
   $("#bk").onclick = () => { nav(); listView(); };
   $("#pr").onclick = () => window.print();
+  $("#cs").onclick = () => counselView(c, id);
   if ($("#toCust")) $("#toCust").onclick = () => { view.tab = "cust"; root.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === "cust")); customer(c.customer_id); };
   V().querySelectorAll("[data-d]").forEach(b => b.onclick = async () => {
     b.disabled = true;
@@ -502,6 +520,59 @@ async function detail(id) {
       try { await rpc("link_consent_customer", { p_consent: id, p_customer: b.dataset.link }); detail(id); } catch (e) { $("#lres").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
     });
   };
+}
+
+/* ===== カウンセリング画面（お客様の回答を見ながら1つずつ確認） ===== */
+async function counselView(c, id) {
+  const seq = nav();
+  const T = c.template.content;
+  const qs = T.counseling.filter(q => q.when === "both" || q.when === c.visit_type);
+  const opt = (q, v) => (q.options || []).find(o => o.value === v);
+  // 気をつける回答（要確認の選択肢・自由記入あり）を上に、問題のない回答を下に
+  const items = qs.map(q => {
+    const v = c.counseling[q.id];
+    const vals = [].concat(v == null ? [] : v).filter(x => x !== "");
+    const text = q.type === "text" ? String(v || "").trim() : vals.map(x => (opt(q, x) || {}).label || x).join("、");
+    const flag = q.type === "text" ? !!text : vals.some(x => (opt(q, x) || {}).review || x === "hard");
+    return { q, text: text || "（回答なし）", flag };
+  });
+  const flagged = items.filter(i => i.flag), rest = items.filter(i => !i.flag);
+  let last = null;
+  if (c.customer_id) { try { const cu = await rpc("staff_get_customer", { p_id: c.customer_id }); last = cu.karte[0] || null; } catch {} }
+  if (stale(seq)) return;
+  const row = (i, n) => `<button type="button" class="ci${i.flag ? " flag" : ""}" aria-pressed="false" data-i="${n}">
+      <span class="ck">✓</span><span><div class="q">${esc(i.q.short || i.q.label)}</div><div class="a">${esc(i.text)}</div></span></button>`;
+  V().innerHTML = `<div class="toolbar noprint"><button class="btn ghost sm" id="bk">‹ 同意書に戻る</button></div>
+    <div class="cs">
+      <div class="who"><div><div class="m">${esc(c.store)}｜${c.visit_type === "first" ? "初回" : "再来"}｜受付 ${esc(c.receipt)}</div>
+        <h1>${esc(c.customer.name)} 様</h1></div><div class="m">${esc(c.template.title.replace(/^\S+\s/, "").replace(/ 施術同意書$/, ""))}</div></div>
+      <div class="sum">${flagged.length ? `<span class="bad">確認が必要 ${flagged.length}件</span>` : `<span>確認が必要な回答はありません</span>`}<span>回答 ${items.length}件</span>
+        ${c.customer.priorities && c.customer.priorities.length ? `<span>重視：${c.customer.priorities.map(esc).join("・")}</span>` : ""}</div>
+      ${flagged.length ? `<h2>まず確認すること（お客様に聞きながらタップ）</h2>${flagged.map((i, n) => row(i, n)).join("")}` : ""}
+      ${last ? `<h2>前回の施術（${fmtD(last.visit_date)}・${esc(last.menu_name || "")}）</h2>
+        <div class="card" style="padding:12px 16px"><table class="kv">${Object.entries(last.details || {}).filter(([k]) => k !== "料金").map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</table>
+        ${last.note ? `<div style="margin-top:8px;font-size:14px;white-space:pre-wrap">${esc(last.note)}</div>` : ""}</div>` : ""}
+      <h2>そのほかの回答</h2>${rest.map((i, n) => row(i, flagged.length + n)).join("") || `<div class="m">ありません</div>`}
+      <h2>カウンセリングの結果</h2>
+      <div class="card"><textarea id="cn" maxlength="500" rows="3" placeholder="聞き取った内容（例：昨日ビューラー使用。本日は根元を避けて施術）"></textarea>
+        <div class="m" id="cprog" style="margin:6px 0 10px"></div>
+        <div class="review" style="margin:0"><button class="btn sm" data-d="ok">施術OK</button><button class="btn ghost sm" data-d="hold">保留</button><button class="btn ghost sm" data-d="ng">施術不可</button></div></div>
+    </div>`;
+  const all = [...flagged, ...rest];
+  const prog = () => { const n = V().querySelectorAll('.ci[aria-pressed="true"]').length; $("#cprog").textContent = `確認済み ${n} / ${all.length}${flagged.length ? `（要確認 ${V().querySelectorAll('.ci.flag[aria-pressed="true"]').length} / ${flagged.length}）` : ""}`; };
+  V().querySelectorAll(".ci").forEach(b => b.onclick = () => { b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true"); prog(); });
+  prog();
+  $("#bk").onclick = () => detail(id);
+  V().querySelectorAll("[data-d]").forEach(b => b.onclick = async () => {
+    const unchecked = flagged.filter((_, n) => V().querySelector(`.ci[data-i="${n}"]`).getAttribute("aria-pressed") !== "true");
+    if (b.dataset.d === "ok" && unchecked.length && !confirm(`まだ確認していない項目が${unchecked.length}件あります。施術OKにしますか？`)) return;
+    const checked = flagged.filter((_, n) => V().querySelector(`.ci[data-i="${n}"]`).getAttribute("aria-pressed") === "true").map(i => i.q.short || i.q.label);
+    const note = [checked.length ? `確認済み：${checked.join("、")}` : "", $("#cn").value.trim()].filter(Boolean).join("／");
+    b.disabled = true;
+    try { await rpc("staff_add_review", { p_id: id, p_decision: b.dataset.d, p_note: note || null }); detail(id); }
+    catch (e) { const d = document.createElement("div"); d.className = "err"; d.textContent = e.message; $(".cs .review").after(d); b.disabled = false; }
+  });
+  window.scrollTo(0, 0);
 }
 
 /* ===== お客様・カルテ ===== */
