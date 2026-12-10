@@ -505,7 +505,7 @@ async function detail(id) {
       </table>
       ${c.match_status === "unmatched" && isMgr ? `<div class="card noprint" style="margin-top:10px"><b style="font-size:14px">お客様を紐付ける</b>
         <div class="filters" style="margin:8px 0 0"><input type="search" id="lq" placeholder="名前・電話番号で検索"><button class="btn ghost sm" id="lgo">検索</button></div><div id="lres"></div></div>` : ""}
-      <h2>カウンセリング</h2><table class="kv">${qs.map(q => `<tr><th>${esc(q.label)}</th><td>${esc(c.counseling[q.id] != null && c.counseling[q.id] !== "" ? label(q, c.counseling[q.id]) : "—")}</td></tr>`).join("")}</table>
+      <h2>カウンセリング</h2><table class="kv">${qs.map(q => `<tr><th>${esc(q.label)}</th><td>${esc(c.counseling[q.id] != null && c.counseling[q.id] !== "" ? label(q, c.counseling[q.id]) : "—")}${c.counseling[q.id + "__d"] ? `（${esc(c.counseling[q.id + "__d"])}）` : ""}</td></tr>`).join("")}</table>
       <h2>同意事項</h2>${T.sections.map(s => `<div class="sec"><b>${esc(s.title)}</b>${c.agreements[s.id] ? `<span class="agreed">✓ 同意</span>` : ""}<ul>${s.items.map(i => `<li>${esc(i)}</li>`).join("")}</ul></div>`).join("")}
       <h2>ご署名</h2><p style="font-size:13.5px;margin:0 0 8px">${esc(T.final)}</p>
       <img class="sig" alt="署名" src="${c.signature.startsWith("data:image/png;base64,") ? c.signature : ""}">
@@ -546,8 +546,9 @@ async function counselView(c, id) {
   const items = qs.map(q => {
     const v = c.counseling[q.id];
     const vals = [].concat(v == null ? [] : v).filter(x => x !== "");
-    const text = q.type === "text" ? String(v || "").trim() : vals.map(x => (opt(q, x) || {}).label || x).join("、");
-    const flag = q.type === "text" ? !!text : vals.some(x => (opt(q, x) || {}).review || x === "hard");
+    let text = q.type === "text" ? String(v || "").trim() : vals.map(x => (opt(q, x) || {}).label || x).join("、");
+    const dt = c.counseling[q.id + "__d"]; if (dt) text += `（${dt}）`;
+    const flag = q.type === "text" ? !!text : vals.some(x => (opt(q, x) || {}).review || (opt(q, x) || {}).attn || x === "hard");
     return { q, text: text || "（回答なし）", flag };
   });
   const flagged = items.filter(i => i.flag), rest = items.filter(i => !i.flag);
@@ -555,7 +556,7 @@ async function counselView(c, id) {
   if (c.customer_id) { try { const cu = await rpc("staff_get_customer", { p_id: c.customer_id }); last = cu.karte[0] || null; } catch {} }
   if (stale(seq)) return;
   const row = (i, n) => `<button type="button" class="ci${i.flag ? " flag" : ""}" aria-pressed="false" data-i="${n}">
-      <span class="ck">✓</span><span><div class="q">${esc(i.q.short || i.q.label)}</div><div class="a">${esc(i.text)}</div></span></button>`;
+      <span class="ck">✓</span><span><div class="q">${esc(i.q.style === "yn" ? i.q.label : (i.q.short || i.q.label))}</div><div class="a">${esc(i.text)}</div></span></button>`;
   V().innerHTML = `<div class="toolbar noprint"><button class="btn ghost sm" id="bk">‹ 同意書に戻る</button></div>
     <div class="cs">
       <div class="who"><div><div class="m">${esc(c.store)}｜${c.visit_type === "first" ? "初回" : "再来"}｜受付 ${esc(c.receipt)}</div>

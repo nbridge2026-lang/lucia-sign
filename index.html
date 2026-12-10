@@ -69,6 +69,17 @@ input:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 
 .choice[aria-checked=true] .box::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
 .choice.radio[aria-checked=true] .box::after{width:8px;height:8px;border:none;border-radius:50%;background:#fff;transform:none}
 .err{color:var(--warn);font-size:13px;margin-top:6px}
+.ynlist{padding:6px 18px 8px}
+.ynlist .hd{font-size:15px;padding:12px 0 4px}
+.yn{padding:12px 0;border-top:1px solid var(--line)}
+.yn:first-of-type{border-top:none}
+.yn .t{font-size:14.5px;line-height:1.6;margin-bottom:8px}
+.yn .b{display:flex;gap:8px}
+.yn .b button{flex:1;max-width:150px;min-height:46px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font:inherit;font-size:15px;color:var(--ink);cursor:pointer}
+.yn .b button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.yn .b button.y[aria-pressed=true]{background:#B4624F;border-color:#B4624F}
+.yn input{margin-top:8px}
+.yn.miss .t{color:#B4624F}
 .notice{font-size:13px;color:var(--warn);background:#FBF1EC;border-radius:10px;padding:10px 12px;margin-top:10px}
 .section ul{margin:0 0 14px;padding-left:1.1em;font-size:14.5px}
 .section li{margin-bottom:8px}
@@ -391,7 +402,8 @@ function stepInfo() {
 }
 
 function stepCounsel() {
-  return `<h2>カウンセリング</h2><p class="lead">当てはまるものをお選びください。</p>` + qsFor().map(q => {
+  const qs = qsFor(), out = [];
+  const card = q => {
     const a = S.counseling[q.id];
     let inner;
     if (q.type === "text") {
@@ -407,7 +419,23 @@ function stepCounsel() {
     return `<div class="field card" style="padding:18px"><span class="l" style="display:block;font-size:15px;margin-bottom:${q.help ? 0 : 10}px">${esc(q.label)}${q.required ? '<span class="req">必須</span>' : '<span class="opt">任意</span>'}</span>
       ${q.help ? `<div class="help">${esc(q.help)}</div>` : ""}${inner}
       ${flagged ? `<div class="notice">施術前にスタッフが確認させていただきます。</div>` : ""}${errHtml("q_" + q.id)}</div>`;
-  }).join("");
+  };
+  // 「はい／いいえ」の質問は1枚のカードにまとめて、紙のカウンセリングシートと同じ感覚で答えられるようにする
+  const ynRow = q => {
+    const a = S.counseling[q.id], miss = S.errors["q_" + q.id];
+    return `<div class="yn${miss ? " miss" : ""}"><div class="t">${esc(q.label)}</div>
+      <div class="b" role="radiogroup">${q.options.map(o => `<button type="button" role="radio" class="${o.value === "yes" ? "y" : ""}" aria-pressed="${a === o.value}" data-q="${esc(q.id)}" data-o="${esc(o.value)}">${esc(o.label)}</button>`).join("")}</div>
+      ${q.detail && a === "yes" ? `<input type="text" data-text="${esc(q.id)}__d" maxlength="100" placeholder="${esc(q.detail)}（わかる範囲で）" value="${esc(S.counseling[q.id + "__d"] || "")}">` : ""}</div>`;
+  };
+  for (let i = 0; i < qs.length; i++) {
+    if (qs[i].style !== "yn") { out.push(card(qs[i])); continue; }
+    const grp = []; while (i < qs.length && qs[i].style === "yn") grp.push(qs[i++]); i--;
+    const anyYes = grp.some(q => q.options.some(o => o.value === S.counseling[q.id] && (o.review || o.attn)));
+    out.push(`<div class="field card ynlist"><div class="hd">以下の質問に「はい」「いいえ」でお答えください<span class="req">必須</span></div>${grp.map(ynRow).join("")}
+      ${anyYes ? `<div class="notice" style="margin-bottom:10px">「はい」の内容は、施術前にスタッフが確認させていただきます。</div>` : ""}
+      ${grp.some(q => S.errors["q_" + q.id]) ? `<div class="err" style="margin-bottom:10px">お答えいただいていない質問があります（赤字の質問）。</div>` : ""}</div>`);
+  }
+  return `<h2>カウンセリング</h2><p class="lead">当てはまるものをお選びください。</p>` + out.join("");
 }
 
 function stepSections(secs) {
@@ -582,7 +610,10 @@ async function submit() {
     ? { name: cu.name.trim(), name_kana: cu.name_kana.trim(), phone: cu.phone.replace(/\D/g, ""), priorities: cu.priorities, source: cu.source || null,
         postal_code: (cu.postal_code || "").replace(/\D/g, "") || null, address: (cu.address || "").trim() || null }
     : { name: cu.name.trim(), phone_last4: cu.phone_last4 };
-  const counseling = {}; qsFor().forEach(q => { if (S.counseling[q.id] != null) counseling[q.id] = S.counseling[q.id]; });
+  const counseling = {}; qsFor().forEach(q => {
+    if (S.counseling[q.id] != null) counseling[q.id] = S.counseling[q.id];
+    const dk = q.id + "__d"; if (q.detail && S.counseling[q.id] === "yes" && (S.counseling[dk] || "").trim()) counseling[dk] = S.counseling[dk].trim().slice(0, 100);
+  });
   const agreements = {}; S.menu.content.sections.forEach(s => agreements[s.id] = !!S.agreements[s.id]);
   const d = new Date(), local = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   nextBtn.disabled = true; backBtn.disabled = true;
