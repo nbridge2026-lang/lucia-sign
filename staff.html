@@ -349,6 +349,20 @@ async function boot() {
   // 2段階認証は代表（owner）のみ必須
   if (myRank() >= RANK.owner && tokenAal(sess.access) !== "aal2") { ctx = null; return mfaStep(); }
   shell(); show();
+  openCounselFromLink();
+}
+// 同意書の完了画面から「カウンセリングシートへ進む」で来たとき（?counsel=受付番号）
+async function openCounselFromLink() {
+  const r = new URLSearchParams(location.search).get("counsel");
+  if (!r) return;
+  history.replaceState(null, "", location.pathname);
+  try {
+    const rows = await rpc("staff_list_consents", { p_q: r, p_limit: 1 });
+    if (!rows.length) return alertMsg(`受付番号 ${r} の同意書が見つかりませんでした。`);
+    view.tab = "list"; root.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === "list"));
+    const c = await rpc("staff_get_consent", { p_id: rows[0].id });
+    counselView(c, rows[0].id);
+  } catch (e) { alertMsg(e.message); }
 }
 
 function shell() {
