@@ -621,22 +621,25 @@ const LASH_MENUS = ["まつげエクステ", "まつげパーマ", "パリジェ
 const HAIR_MENUS = ["カット", "カラー", "白髪染め", "ブリーチ・ハイライト", "パーマ", "縮毛矯正", "髪質改善トリートメント", "ヘッドスパ"];
 const KFIELDS = [
   { k: "オフ", for: "ext", opts: ["無", "有（当店）", "有（他店）"] },
-  { k: "商材", for: "ext", opts: ["フラットラッシュ", "セーブル", "ボリュームラッシュ", "カラー", "その他"] },
+  { k: "商材", for: "ext", opts: ["フラットラッシュ", "ボリュームラッシュ", "カラー", "その他"] },
   { k: "カール", for: "ext", opts: ["J", "JC", "C", "CC", "D", "L", "LC"] },
   { k: "デザイン", for: "ext", opts: ["ナチュラル", "キュート", "セクシー", "クール", "つけま風"] },
-  { k: "長さ", for: "ext", multi: true, opts: ["7mm", "8mm", "9mm", "10mm", "11mm", "12mm", "13mm"] },
+  { k: "長さ", for: "ext", multi: true, opts: ["6mm", "7mm", "8mm", "9mm", "10mm", "11mm", "12mm", "13mm", "14mm"] },
   { k: "太さ", for: "ext", opts: ["0.07", "0.10", "0.12", "0.15", "0.18", "0.20"] },
-  { k: "本数", for: "ext", opts: ["60本", "80本", "100本", "120本", "140本", "160本", "付け放題"] },
+  // 本数は上下別々に。付け放題のときは実際に付けた本数を書き添えられる（2026-12-12 現場要望）
+  { k: "本数（上）", for: "ext", opts: ["60本", "80本", "100本", "120本", "140本", "160本", "付け放題"], note: { opt: "付け放題", ph: "付けた本数（例：130本）" } },
+  { k: "本数（下）", for: "ext", opts: ["20本", "40本", "付け放題"], note: { opt: "付け放題", ph: "付けた本数（例：50本）" } },
   // まつげパーマ・ラッシュリフト（2026-12 現場打ち合わせで変更）
   { k: "1剤", for: "perm", opts: ["8分", "9分", "10分", "11分", "12分"], other: true },
   { k: "2剤", for: "perm", opts: ["9分", "10分", "11分", "12分", "13分", "14分", "15分"], other: true },
   { k: "ロッド", for: "perm", type: "text", ph: "例：Lカール M／ラッシュアップ 2" },
   { k: "仕上がりデザイン", for: "perm", opts: ["立ち上げ", "カール"], other: true },
   { k: "目尻デザイン", for: "perm", opts: ["流す", "跳ね上げ"], other: true },
-  // 眉（ハリウッドブロウリフト）は従来どおり
-  { k: "1剤", for: "brow", opts: ["3分", "4分", "5分", "6分", "7分", "8分", "10分"] },
-  { k: "2剤", for: "brow", opts: ["3分", "4分", "5分", "6分", "8分"] },
-  { k: "仕上がり", for: "brow", opts: ["ナチュラル", "しっかり", "ふんわり"] },
+  // 眉：デザインは眉ワックス・ハリウッドブロウリフト共通。1剤・2剤・仕上がりはリフトのみ（ワックスは不要）
+  { k: "眉デザイン", for: "wax lift", opts: ["アーチ", "ストレート", "エレガント", "キュート"] },
+  { k: "眉の1剤", for: "lift", opts: ["3分", "4分", "5分", "6分", "7分", "8分", "10分"] },
+  { k: "眉の2剤", for: "lift", opts: ["3分", "4分", "5分", "6分", "8分"] },
+  { k: "眉の仕上がり", for: "lift", opts: ["ナチュラル", "しっかり", "ふんわり"] },
   { k: "スタイル", for: "hair", opts: ["ショート", "ボブ", "ミディアム", "セミロング", "ロング"] },
   { k: "カラー剤", for: "hair", multi: true, opts: ["アルカリ", "酸性", "ノンジアミン", "白髪染め", "ヘナ"] },
   { k: "トーン", for: "hair", opts: ["6", "7", "8", "9", "10", "11", "12", "13", "14以上"] },
@@ -644,10 +647,9 @@ const KFIELDS = [
   { k: "パーマ・ストレート", for: "hair", multi: true, opts: ["コールドパーマ", "デジタルパーマ", "酸性ストレート", "縮毛矯正", "ストレートパーマ", "部分矯正"] },
   { k: "トリートメント", for: "hair", multi: true, opts: ["ミネコラ", "髪にドラマを。", "酸熱トリートメント", "その他"] },
   { k: "放置時間", for: "hair", opts: ["10分", "15分", "20分", "25分", "30分", "40分"] },
-  { k: "次回の目安", opts: ["2週間後", "3週間後", "4週間後", "1か月後", "1.5か月後", "2か月後", "3か月後"] },
 ];
 const isHairStore = id => /Lino/i.test((ctx.stores.find(s => s.id === id) || {}).brand || "");
-const menuGroup = m => /エクステ/.test(m) ? "ext" : /パーマ|リフト/.test(m) && !/眉|ブロウ/.test(m) ? "perm" : /眉|ブロウ/.test(m) ? "brow" : "";
+const menuGroup = m => /エクステ/.test(m) ? "ext" : /ブロウリフト/.test(m) ? "lift" : /眉|ブロウ/.test(m) ? "wax" : /パーマ|リフト/.test(m) ? "perm" : "";
 const PHOTO_KIND = { before: "ビフォー", after: "アフター", other: "その他", sketch: "手書き" };
 
 async function customer(id) {
@@ -708,11 +710,14 @@ function karteForm(c, k, src) {
   const pastRods = [...new Set(c.karte.map(x => (x.details || {})["ロッド"]).filter(Boolean))];
   const chips = (f) => {
     const key = f.k, cur = f.multi ? String(d[key] || "").split("・").filter(Boolean) : [d[key]];
-    const otherVal = !f.multi && f.other && d[key] && !f.opts.includes(d[key]) ? d[key] : "";
+    let otherVal = !f.multi && f.other && d[key] && !f.opts.includes(d[key]) ? d[key] : "";
+    let noteVal = "";
+    if (f.note && d[key] && String(d[key]).startsWith(f.note.opt + "（")) { noteVal = String(d[key]).slice(f.note.opt.length + 1).replace(/）$/, ""); cur[0] = f.note.opt; }
     return `<div class="chips" data-key="${esc(key)}" data-multi="${f.multi ? 1 : ""}">${f.opts.map(o =>
       `<button type="button" class="chip" aria-pressed="${cur.includes(o)}" data-v="${esc(o)}">${esc(o)}</button>`).join("")}${f.other ?
       `<button type="button" class="chip" data-other aria-pressed="${!!otherVal}">その他</button>` : ""}</div>${f.other ?
-      `<input class="other" data-other-in placeholder="内容を入力" value="${esc(otherVal)}" ${otherVal ? "" : "hidden"}>` : ""}`;
+      `<input class="other" data-other-in placeholder="内容を入力" value="${esc(otherVal)}" ${otherVal ? "" : "hidden"}>` : ""}${f.note ?
+      `<input class="other" data-note-in data-note-opt="${esc(f.note.opt)}" placeholder="${esc(f.note.ph)}" value="${esc(noteVal)}" ${cur.includes(f.note.opt) ? "" : "hidden"}>` : ""}`;
   };
   const field = f => f.type === "text"
     ? `<input data-tkey="${esc(f.k)}" list="dl_${esc(f.k)}" placeholder="${esc(f.ph || "")}" value="${esc(d[f.k] || "")}" style="max-width:320px">
@@ -733,21 +738,21 @@ function karteForm(c, k, src) {
   const form = $("#kform");
   // 店舗の業態（アイサロン／美容室）とメニューに合わせて、関係する項目だけ表示
   const applyMenu = () => {
-    const hair = isHairStore(storeId), g = hair ? "hair" : menuGroup(menus.join("・"));
+    // メニューは複数選べる（例：まつげパーマ＋眉ワックス）。選んだメニューすべての項目を出す
+    const hair = isHairStore(storeId), gs = new Set(hair ? ["hair"] : menus.map(menuGroup).filter(Boolean));
     form.querySelectorAll(".kf[data-for]").forEach(el => {
       const f = el.dataset.for.split(" ").filter(Boolean);
-      el.hidden = f.length ? (hair ? !f.includes("hair") : (f.includes("hair") || (!!g && !f.includes(g)))) : false;
+      el.hidden = f.length ? (hair ? !f.includes("hair") : (f.includes("hair") || (gs.size > 0 && !f.some(x => gs.has(x))))) : false;
     });
   };
   const renderMenus = () => {
     const hair = isHairStore(storeId), list = hair ? HAIR_MENUS : LASH_MENUS;
     menus = menus.filter(m => list.includes(m));
-    $("#kml").innerHTML = `施術メニュー${hair ? `<span class="m">（複数可）</span>` : ""}`;
+    $("#kml").innerHTML = `施術メニュー<span class="m">（複数可）</span>`;
     $("#kmc").innerHTML = list.map(m => `<button type="button" class="chip" aria-pressed="${menus.includes(m)}" data-m="${esc(m)}">${esc(m)}</button>`).join("");
     $("#kmc").querySelectorAll("[data-m]").forEach(b => b.onclick = () => {
       const m = b.dataset.m;
-      if (hair) menus = menus.includes(m) ? menus.filter(x => x !== m) : [...menus, m];  // 美容室は組み合わせ（カット＋カラー等）
-      else menus = menus[0] === m ? [] : [m];
+      menus = menus.includes(m) ? menus.filter(x => x !== m) : [...menus, m];  // 組み合わせ可（まつげパーマ＋眉ワックス、カット＋カラー等）
       $("#kmc").querySelectorAll("[data-m]").forEach(x => x.setAttribute("aria-pressed", menus.includes(x.dataset.m))); applyMenu();
     });
     applyMenu();
@@ -758,6 +763,8 @@ function karteForm(c, k, src) {
     else { const on = b.getAttribute("aria-pressed") !== "true"; g.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", on); }
     const oi = g.nextElementSibling && g.nextElementSibling.matches("[data-other-in]") ? g.nextElementSibling : null;
     if (oi) { const show = !!g.querySelector('[data-other][aria-pressed="true"]'); oi.hidden = !show; if (show && b.hasAttribute("data-other")) oi.focus(); }
+    const ni = g.nextElementSibling && g.nextElementSibling.matches("[data-note-in]") ? g.nextElementSibling : null;
+    if (ni) { const sel = g.querySelector(`.chip[data-v="${CSS.escape(ni.dataset.noteOpt)}"]`); const show = sel && sel.getAttribute("aria-pressed") === "true"; ni.hidden = !show; if (show && b === sel) ni.focus(); }
   }));
   if ($("#kcopyNote")) $("#kcopyNote").onclick = () => { const t = $("#kn"); t.value = (t.value ? t.value + "\n" : "") + src.note; t.focus(); };
   renderMenus();
@@ -771,7 +778,9 @@ function karteForm(c, k, src) {
     form.querySelectorAll(".chips[data-key]").forEach(g => {
       if (g.closest(".kf").hidden) return;
       const oi = g.nextElementSibling && g.nextElementSibling.matches("[data-other-in]") ? g.nextElementSibling : null;
-      const v = [...g.querySelectorAll('.chip[aria-pressed="true"]')].map(b => b.hasAttribute("data-other") ? ((oi && oi.value.trim()) || "その他") : b.dataset.v).join("・");
+      const ni = g.nextElementSibling && g.nextElementSibling.matches("[data-note-in]") ? g.nextElementSibling : null;
+      const v = [...g.querySelectorAll('.chip[aria-pressed="true"]')].map(b => b.hasAttribute("data-other") ? ((oi && oi.value.trim()) || "その他")
+        : ni && b.dataset.v === ni.dataset.noteOpt && ni.value.trim() ? `${b.dataset.v}（${ni.value.trim()}）` : b.dataset.v).join("・");
       if (v) details[g.dataset.key] = v;
     });
     form.querySelectorAll("[data-tkey]").forEach(i => { if (!i.closest(".kf").hidden && i.value.trim()) details[i.dataset.tkey] = i.value.trim(); });
