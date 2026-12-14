@@ -136,8 +136,11 @@ dialog img{max-width:100%;max-height:75vh;display:block;margin:0 auto}
 .sk .sw{width:34px;height:34px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer}
 .sk .sw[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
 .sk .tool[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
-.sk .stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px;overflow:hidden}
-.sk .pad{position:relative;background:#fff;border-radius:12px;box-shadow:0 2px 14px rgba(0,0,0,.08);touch-action:none}
+.sk .stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px;overflow:hidden;touch-action:none;position:relative}
+.sk .zm{position:absolute;right:12px;bottom:12px;display:flex;gap:6px;z-index:2}
+.sk .zm button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.95);font-size:18px;color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.08);cursor:pointer}
+.sk .zm .pct{width:auto;padding:0 12px;border-radius:999px;font-size:13px}
+.sk .pad{position:relative;background:#fff;border-radius:12px;box-shadow:0 2px 14px rgba(0,0,0,.08);touch-action:none;transform-origin:0 0;will-change:transform}
 .sk canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:12px;touch-action:none}
 .sk .hint{font-size:12px;color:var(--sub);text-align:center;padding:0 0 10px}
 @media (max-width:600px){.row{grid-template-columns:1fr}.sheet{padding:18px}}
@@ -902,8 +905,9 @@ function openSketch(karteId, onDone, template = "eyes") {
       <button class="btn ghost sm tool" id="skE" aria-pressed="false">消しゴム</button>
       <button class="btn ghost sm" id="skU">↶ 戻す</button><button class="btn ghost sm" id="skX">全部消す</button>
       <div class="sp"></div><button class="btn ghost sm" id="skC">やめる</button><button class="btn sm" id="skS">保存</button></div>
-    <div class="stage"><div class="pad"><canvas id="skB"></canvas><canvas id="skI"></canvas></div></div>
-    <div class="hint">Apple Pencilで書くと、手のひらが画面に触れても線は引かれません。<span id="skM"></span></div>`;
+    <div class="stage"><div class="pad"><canvas id="skB"></canvas><canvas id="skI"></canvas></div>
+      <div class="zm"><button type="button" id="zO" aria-label="縮小">－</button><button type="button" class="pct" id="zR" aria-label="等倍に戻す">100%</button><button type="button" id="zI" aria-label="拡大">＋</button></div></div>
+    <div class="hint">2本指で広げると拡大、2本指で動かすと移動できます。Apple Pencilで書くと、手のひらが触れても線は引かれません。<span id="skM"></span></div>`;
   document.body.appendChild(el);
   // 書けるスペースを画面いっぱいに：表示領域の縦横比に合わせて用紙の高さを決める（目は中央）
   const stage = el.querySelector(".stage"), pad = el.querySelector(".pad");
@@ -929,20 +933,68 @@ function openSketch(karteId, onDone, template = "eyes") {
     ink.restore();
   }
   const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * SK_W / r.width, (e.clientY - r.top) * SK_H / r.height, e.pressure || 0.5]; };
+  // ===== 拡大・移動（ピンチ操作）=====
+  // 2本指：広げる／つまむで拡大縮小、そのまま動かすと移動。Apple Pencil使用中は1本指でも移動できる
+  let zs = 1, zx = 0, zy = 0;
+  const zoomPct = el.querySelector("#zR");
+  const applyZ = () => {
+    const pw = pad.offsetWidth, ph = pad.offsetHeight, mx = pw * (zs - 1), my = ph * (zs - 1);
+    zx = Math.min(0, Math.max(-mx, zx)); zy = Math.min(0, Math.max(-my, zy));  // 用紙が画面から外れないように
+    pad.style.transform = `translate(${zx}px,${zy}px) scale(${zs})`; zoomPct.textContent = Math.round(zs * 100) + "%";
+  };
+  const zoomAt = (ns, cx, cy) => {  // cx,cy：用紙（等倍）上の基準点。その点が画面上で動かないように拡大
+    ns = Math.min(5, Math.max(1, ns)); zx = cx - (cx - zx) * ns / zs; zy = cy - (cy - zy) * ns / zs; zs = ns; applyZ();
+  };
+  el.querySelector("#zI").onclick = () => zoomAt(zs * 1.5, pad.offsetWidth / 2, pad.offsetHeight / 2);
+  el.querySelector("#zO").onclick = () => zoomAt(zs / 1.5, pad.offsetWidth / 2, pad.offsetHeight / 2);
+  zoomPct.onclick = () => { zs = 1; zx = 0; zy = 0; applyZ(); };
+  const touches = new Map(); let gest = null;
+  const startGesture = () => {
+    const [a, b] = [...touches.values()];
+    if (cur) { if (cur.pts.length < 12) { strokes.pop(); redraw(); } cur = null; }  // 2本目の指が来たら書きかけの線は取り消す
+    gest = b ? { d: Math.hypot(b.x - a.x, b.y - a.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, s: zs, x: zx, y: zy }
+             : { d: 0, mx: a.x, my: a.y, s: zs, x: zx, y: zy };
+  };
+  const moveGesture = () => {
+    const [a, b] = [...touches.values()];
+    if (!gest || !a) return;
+    const mx = b ? (a.x + b.x) / 2 : a.x, my = b ? (a.y + b.y) / 2 : a.y;
+    if (b && gest.d) {
+      const ns = Math.min(5, Math.max(1, gest.s * Math.hypot(b.x - a.x, b.y - a.y) / gest.d));
+      const r = pad.getBoundingClientRect(), ox = gest.mx - r.left + zx, oy = gest.my - r.top + zy;  // 開始時の中心（用紙の外枠基準）
+      zs = ns; zx = ox - (ox - gest.x) * ns / gest.s + (mx - gest.mx); zy = oy - (oy - gest.y) * ns / gest.s + (my - gest.my);
+    } else { zx = gest.x + (mx - gest.mx); zy = gest.y + (my - gest.my); }
+    applyZ();
+  };
+  stage.addEventListener("pointerdown", e => {
+    if (e.pointerType !== "touch") return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size >= 2 || (penSeen && zs > 1)) { e.preventDefault(); startGesture(); }
+  }, true);
+  stage.addEventListener("pointermove", e => {
+    if (!touches.has(e.pointerId)) return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (gest) { e.preventDefault(); moveGesture(); }
+  }, true);
+  const tEnd = e => { if (!touches.delete(e.pointerId)) return; if (gest) { if (touches.size) startGesture(); else gest = null; } };
+  stage.addEventListener("pointerup", tEnd, true); stage.addEventListener("pointercancel", tEnd, true);
+  ["touchstart", "touchmove"].forEach(t => stage.addEventListener(t, e => e.preventDefault(), { passive: false }));
+
   cv.addEventListener("pointerdown", e => {
     if (e.pointerType === "pen") penSeen = true;
-    if (penSeen && e.pointerType === "touch") return;  // ペン使用中は指・手のひらを無視
-    e.preventDefault(); cv.setPointerCapture(e.pointerId);
-    cur = { color, width, erase, pts: [pos(e)], drawn: 1 }; strokes.push(cur); paint(cur);
+    if (penSeen && e.pointerType === "touch") return;  // ペン使用中は指・手のひらを無視（指は拡大・移動に使う）
+    if (gest || (e.pointerType === "touch" && touches.size > 1)) return;
+    e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch {}
+    cur = { color, width, erase, pts: [pos(e)], drawn: 1, pid: e.pointerId }; strokes.push(cur); paint(cur);
   });
   cv.addEventListener("pointermove", e => {
-    if (!cur) return; e.preventDefault();
+    if (!cur || gest || e.pointerId !== cur.pid) return; e.preventDefault();
     const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
     (evs.length ? evs : [e]).forEach(ev => cur.pts.push(pos(ev)));
     paint({ ...cur, pts: cur.pts.slice(cur.drawn - 1) });  // 前回描いた点から最新の点まで切れ目なく描く
     cur.drawn = cur.pts.length;
   });
-  const end = () => { cur = null; }; cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+  const end = e => { if (cur && e.pointerId === cur.pid) cur = null; }; cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
   const press = (sel, btn) => el.querySelectorAll(sel).forEach(b => b.setAttribute("aria-pressed", b === btn));
   el.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { color = b.dataset.c; erase = false; press("[data-c]", b); el.querySelector("#skE").setAttribute("aria-pressed", false); });
   el.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { width = +b.dataset.w; press("[data-w]", b); });
