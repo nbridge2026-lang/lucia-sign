@@ -60,7 +60,8 @@ textarea{width:100%;min-height:80px}
 .sheet h2{font-family:var(--serif);font-weight:500;font-size:15px;letter-spacing:.06em;border-bottom:1px solid var(--line);padding-bottom:4px;margin:22px 0 10px}
 .meta{font-size:12px;color:var(--sub)}
 table.kv{width:100%;border-collapse:collapse;font-size:14px}
-table.kv th{width:34%;text-align:left;font-weight:normal;color:var(--sub);padding:6px 8px 6px 0;vertical-align:top}
+table.kv th{width:1%;white-space:nowrap;text-align:left;font-weight:normal;color:var(--sub);padding:6px 18px 6px 0;vertical-align:top;border-bottom:1px dotted var(--line)}
+table.kv td.memo{white-space:pre-wrap;line-height:1.6}
 table.kv td{padding:6px 0;border-bottom:1px dotted var(--line)}
 table.grid{width:100%;border-collapse:collapse;font-size:13.5px;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 table.grid th,table.grid td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
@@ -671,8 +672,7 @@ async function customer(id) {
       <h2>カルテ・施術履歴</h2>
       ${c.karte.length ? c.karte.map((k, i) => `<div class="karte${i === 0 ? " latest" : ""}" data-k="${k.id}">${i === 0 ? `<div class="m" style="margin-bottom:2px">前回の施術</div>` : ""}
           <div><b>${fmtD(k.visit_date)}</b>　${esc(k.menu_name || "")}<span class="m">｜${esc(k.store)}｜${esc(k.staff || "")}</span></div>
-          ${Object.entries(k.details || {}).length ? `<table class="kv">${Object.entries(k.details).map(([a, b]) => `<tr><th>${esc(a)}</th><td>${esc(b)}</td></tr>`).join("")}</table>` : ""}
-          ${k.note ? `<p style="margin:6px 0;font-size:14px;white-space:pre-wrap">${esc(k.note)}</p>` : ""}
+          ${Object.entries(k.details || {}).length || k.note ? `<table class="kv">${Object.entries(k.details || {}).map(([a, b]) => `<tr><th>${esc(a)}</th><td>${esc(b)}</td></tr>`).join("")}${k.note ? `<tr><th>メモ</th><td class="memo">${esc(k.note)}</td></tr>` : ""}</table>` : ""}
           <div class="photos">${k.photos.map(p => `<button class="photo" data-p="${p.id}" data-kind="${p.kind}" data-store="${k.store_id}"><span class="k">${PHOTO_KIND[p.kind]}</span>表示</button>`).join("")}</div>
           <div class="toolbar" style="margin-top:8px">
             <button class="btn sm" data-sketch>✎ 手書きメモ</button>
