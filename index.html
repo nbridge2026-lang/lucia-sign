@@ -394,9 +394,9 @@ function stepInfo() {
       <div class="field"><span class="l" style="display:block;font-size:14px;margin-bottom:6px">ご来店のきっかけ<span class="opt">任意</span></span>
         <div class="chips">${c.sources.map(p => `<button type="button" class="chip" data-src="${esc(p)}" aria-pressed="${cu.source === p}">${esc(p)}</button>`).join("")}</div></div>`;
   } else {
-    h += `<div class="field"><label class="l" for="last4">ご登録の携帯番号 下4桁<span class="req">必須</span></label>
-        <input id="last4" type="tel" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="例）5678" value="${esc(cu.phone_last4)}" style="max-width:160px;letter-spacing:.3em">
-        <div class="help">前回のご記入内容と照合するために使用します。</div>${errHtml("last4")}</div>`;
+    h += `<div class="field"><label class="l" for="phone">携帯番号<span class="req">必須</span></label>
+        <input id="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="13" placeholder="例）09012345678" value="${esc(cu.phone)}">
+        <div class="help">前回のカルテと照合するために使用します。</div>${errHtml("phone")}</div>`;
   }
   return h;
 }
@@ -577,7 +577,7 @@ function validate(st) {
       if (!/^0\d{9,10}$/.test((cu.phone || "").replace(/\D/g, ""))) e.phone = "携帯番号を数字でご入力ください（例：09012345678）。";
       const pc = (cu.postal_code || "").replace(/\D/g, "");
       if (pc && pc.length !== 7) e.postal = "郵便番号は7桁の数字でご入力ください（例：5530003）。";
-    } else if (!/^\d{4}$/.test(cu.phone_last4 || "")) e.last4 = "携帯番号の下4桁を数字でご入力ください。";
+    } else if (!/^0\d{9,10}$/.test((cu.phone || "").replace(/\D/g, ""))) e.phone = "携帯番号を数字でご入力ください（例：09012345678）。";
   }
   if (st.k === "counsel") qsFor().forEach(q => {
     const a = S.counseling[q.id];
@@ -609,7 +609,7 @@ async function submit() {
   const customer = S.visit === "first"
     ? { name: cu.name.trim(), name_kana: cu.name_kana.trim(), phone: cu.phone.replace(/\D/g, ""), priorities: cu.priorities, source: cu.source || null,
         postal_code: (cu.postal_code || "").replace(/\D/g, "") || null, address: (cu.address || "").trim() || null }
-    : { name: cu.name.trim(), phone_last4: cu.phone_last4 };
+    : { name: cu.name.trim(), phone: (cu.phone || "").replace(/\D/g, "") };
   const counseling = {}; qsFor().forEach(q => {
     if (S.counseling[q.id] != null) counseling[q.id] = S.counseling[q.id];
     const dk = q.id + "__d"; if (q.detail && S.counseling[q.id] === "yes" && (S.counseling[dk] || "").trim()) counseling[dk] = S.counseling[dk].trim().slice(0, 100);

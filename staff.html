@@ -507,8 +507,11 @@ async function detail(id) {
         ${cu.source ? `<tr><th>来店のきっかけ</th><td>${esc(cu.source)}</td></tr>` : ""}
         <tr><th>顧客照合</th><td>${{ new: "新規登録", matched: "既存顧客と一致", unmatched: "要照合（店長が紐付け）", linked: "スタッフが紐付け済み" }[c.match_status]}</td></tr>
       </table>
-      ${c.match_status === "unmatched" && isMgr ? `<div class="card noprint" style="margin-top:10px"><b style="font-size:14px">お客様を紐付ける</b>
-        <div class="filters" style="margin:8px 0 0"><input type="search" id="lq" placeholder="名前・電話番号で検索"><button class="btn ghost sm" id="lgo">検索</button></div><div id="lres"></div></div>` : ""}
+      ${c.match_status === "unmatched" ? `<div class="card noprint" style="margin-top:10px"><b style="font-size:14px">カルテを書くには、お客様の登録が必要です</b>
+        <div class="m" style="margin-top:4px">はじめてシステムでご記入いただいた再来のお客様は、ここで登録するとカルテを書けます。</div>
+        <div class="filters" style="margin:8px 0 0"><input type="tel" id="rgPhone" inputmode="numeric" maxlength="13" placeholder="携帯番号（わかれば）"><input type="text" id="rgKana" maxlength="50" placeholder="フリガナ（任意）"><button class="btn sm" id="rgGo">新しいお客様として登録してカルテへ</button></div><div id="rgErr"></div>
+        ${isMgr ? `<div class="m" style="margin-top:12px">すでに登録済みのお客様の場合は、検索して紐付けてください。</div>
+        <div class="filters" style="margin:6px 0 0"><input type="search" id="lq" placeholder="名前・電話番号で検索"><button class="btn ghost sm" id="lgo">検索</button></div><div id="lres"></div>` : ""}</div>` : ""}
       <h2>カウンセリング</h2><table class="kv">${qs.map(q => `<tr><th>${esc(q.label)}</th><td>${esc(c.counseling[q.id] != null && c.counseling[q.id] !== "" ? label(q, c.counseling[q.id]) : "—")}${c.counseling[q.id + "__d"] ? `（${esc(c.counseling[q.id + "__d"])}）` : ""}</td></tr>`).join("")}</table>
       <h2>同意事項</h2>${T.sections.map(s => `<div class="sec"><b>${esc(s.title)}</b>${c.agreements[s.id] ? `<span class="agreed">✓ 同意</span>` : ""}<ul>${s.items.map(i => `<li>${esc(i)}</li>`).join("")}</ul></div>`).join("")}
       <h2>ご署名</h2><p style="font-size:13.5px;margin:0 0 8px">${esc(T.final)}</p>
@@ -531,6 +534,13 @@ async function detail(id) {
     try { await rpc("staff_add_review", { p_id: id, p_decision: b.dataset.d, p_note: $("#rn").value || null }); detail(id); }
     catch (e) { const d = document.createElement("div"); d.className = "err"; d.textContent = e.message; $(".review").after(d); b.disabled = false; }
   });
+  if ($("#rgGo")) $("#rgGo").onclick = async e => {
+    e.target.disabled = true;
+    try {
+      const cid = await rpc("staff_register_consent_customer", { p_consent: id, p_phone: $("#rgPhone").value || null, p_kana: $("#rgKana").value || null });
+      view.tab = "cust"; root.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === "cust")); customer(cid);
+    } catch (err) { $("#rgErr").innerHTML = `<div class="err">${esc(/invalid_phone/.test(err.message) ? "携帯番号を数字でご入力ください（例：09012345678）。" : err.message)}</div>`; e.target.disabled = false; }
+  };
   if ($("#lgo")) $("#lgo").onclick = async () => {
     const rows = await rpc("staff_search_customers", { p_q: $("#lq").value, p_limit: 10 });
     $("#lres").innerHTML = rows.length ? rows.map(r => `<div class="toolbar" style="margin-top:6px"><span>${esc(r.name)}（${esc(r.phone || "")}）</span><button class="btn sm" data-link="${r.id}">このお客様に紐付け</button></div>`).join("") : `<div class="m">見つかりません。</div>`;
