@@ -351,7 +351,7 @@ backBtn.onclick = () => history.back();
 nextBtn.onclick = () => next();
 
 /* ===== 各ステップ ===== */
-const qsFor = () => S.menu.content.counseling.filter(q => q.when === "both" || q.when === S.visit);
+const qsFor = () => S.menu.content.counseling.filter(q => (q.when === "both" || q.when === S.visit) && (!q.stores || q.stores.includes(form.store)));
 
 function render() {
   const st = S.steps[S.step], total = S.steps.length;
@@ -391,8 +391,8 @@ function stepInfo() {
         <input id="addr" type="text" autocomplete="street-address" maxlength="120" placeholder="例）大阪市福島区福島1-2-3" value="${esc(cu.address)}">${errHtml("addr")}</div>
       <div class="field"><span class="l" style="display:block;font-size:14px;margin-bottom:6px">特に重視したいこと<span class="opt">任意・複数可</span></span>
         <div class="chips">${c.priorities.map(p => `<button type="button" class="chip" data-pri="${esc(p)}" aria-pressed="${cu.priorities.includes(p)}">${esc(p)}</button>`).join("")}</div></div>
-      <div class="field"><span class="l" style="display:block;font-size:14px;margin-bottom:6px">ご来店のきっかけ<span class="opt">任意</span></span>
-        <div class="chips">${c.sources.map(p => `<button type="button" class="chip" data-src="${esc(p)}" aria-pressed="${cu.source === p}">${esc(p)}</button>`).join("")}</div></div>`;
+      <div class="field"><span class="l" style="display:block;font-size:14px;margin-bottom:6px">ご来店のきっかけ<span class="req">必須</span></span>
+        <div class="chips">${c.sources.map(p => `<button type="button" class="chip" data-src="${esc(p)}" aria-pressed="${cu.source === p}">${esc(p)}</button>`).join("")}</div>${errHtml("src")}</div>`;
   } else {
     h += `<div class="field"><label class="l" for="phone">携帯番号<span class="req">必須</span></label>
         <input id="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="13" placeholder="例）09012345678" value="${esc(cu.phone)}">
@@ -472,6 +472,7 @@ function bind(st) {
   on("[data-src]", "click", e => {
     cu.source = cu.source === e.currentTarget.dataset.src ? undefined : e.currentTarget.dataset.src;
     app.querySelectorAll("[data-src]").forEach(b => b.setAttribute("aria-pressed", b.dataset.src === cu.source));
+    if (cu.source) { delete S.errors.src; const er = e.currentTarget.closest(".field").querySelector(".err"); if (er) er.remove(); }
   });
   on("[data-q]", "click", e => {
     const { q: qid, o } = e.currentTarget.dataset, q = qsFor().find(x => x.id === qid);
@@ -577,6 +578,7 @@ function validate(st) {
       if (!/^0\d{9,10}$/.test((cu.phone || "").replace(/\D/g, ""))) e.phone = "携帯番号を数字でご入力ください（例：09012345678）。";
       const pc = (cu.postal_code || "").replace(/\D/g, "");
       if (pc && pc.length !== 7) e.postal = "郵便番号は7桁の数字でご入力ください（例：5530003）。";
+      if ((S.menu.content.sources || []).length && !cu.source) e.src = "ご来店のきっかけをお選びください。";
     } else if (!/^0\d{9,10}$/.test((cu.phone || "").replace(/\D/g, ""))) e.phone = "携帯番号を数字でご入力ください（例：09012345678）。";
   }
   if (st.k === "counsel") qsFor().forEach(q => {
