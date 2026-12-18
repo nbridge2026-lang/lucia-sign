@@ -641,16 +641,17 @@ function done(receipt) {
     const a = i / 10 * Math.PI * 2, r = 58 + (i % 3) * 10;
     return `<i class="spark${i % 2 ? " s" : ""}" style="--x:${Math.round(Math.cos(a) * r)}px;--y:${Math.round(Math.sin(a) * r)}px"></i>`;
   }).join("");
-  const lineUrl = /^https:\/\/(lin\.ee|line\.me)\//.test(t.line || "") ? t.line : "";
+  const lineRaw = (t.line_by_store && form && t.line_by_store[form.store]) || t.line || "";
+  const lineUrl = /^https:\/\/(lin\.ee|line\.me)\//.test(lineRaw) ? lineRaw : "";
   const lineCard = lineUrl ? `<section class="line rise" style="animation-delay:1.25s">
       <div class="eyebrow" style="font-size:10px;letter-spacing:.32em;color:#06C755;margin:0 0 6px">OFFICIAL LINE</div>
       <h2>施術後も、LINEでいつでもご相談を</h2>
       <p class="sub">お帰りになってからの「どうしよう」に、すぐお応えします。</p>
-      <ul class="perks">
+      <ul class="perks">${Array.isArray(t.line_perks) && t.line_perks.length ? t.line_perks.map(x => `<li><i>✓</i><span>${esc(x)}</span></li>`).join("") : `
         <li><i>✓</i><span>1週間以内の取れ・違和感は<b>無料でお直し</b>。写真を送るだけでご相談いただけます</span></li>
         <li><i>✓</i><span>次回のご予約や<b>日時の変更（無料）</b>もLINEで簡単に</span></li>
         <li><i>✓</i><span>${t.line_perk ? esc(t.line_perk) : "ちょうど良いメンテナンス時期をお知らせします"}</span></li>
-      </ul>
+      `}</ul>
       <a class="linebtn" href="${esc(lineUrl)}" target="_blank" rel="noopener">${LINE_ICON}LINEで友だち追加</a>
       <div class="lineqr"><div class="q">${window.LuciaQR ? LuciaQR.svg(lineUrl, 4) : ""}</div><p>店頭の端末でご覧の方は、お手持ちのスマホのカメラで読み取ってください。</p></div>
     </section>` : "";
