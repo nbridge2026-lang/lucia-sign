@@ -41,6 +41,7 @@ p.lead{color:var(--sub);font-size:14px;margin:0 0 22px}
 .btn small{font-size:12px;color:inherit;opacity:.7}
 .progress{height:3px;background:var(--line);border-radius:3px;margin:0 0 6px;overflow:hidden}
 .progress i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.sec-d summary{cursor:pointer;font-weight:600;font-size:15px;list-style:none;display:flex;justify-content:space-between;align-items:center}.sec-d summary::-webkit-details-marker{display:none}.sec-d summary:after{content:"＋";color:var(--sub);font-weight:400}.sec-d[open] summary:after{content:"－"}.sec-d ul{margin:12px 0 0}.sec-d{padding:16px 18px}
 .stepinfo{display:flex;justify-content:space-between;font-size:11px;color:var(--sub);letter-spacing:.1em;margin-bottom:22px}
 .badge{display:inline-block;font-size:11px;letter-spacing:.08em;border:1px solid var(--accent);color:var(--accent);border-radius:999px;padding:0 10px;margin-left:6px}
 .important{background:var(--soft);border:none}
@@ -316,7 +317,7 @@ function home() {
   app.innerHTML = brandHead() + `
     <h1>施術同意書</h1>
     <p class="lead">安心して施術をお受けいただくために、内容をご確認のうえご署名をお願いいたします。</p>
-    <div class="assure"><span>約3分で完了</span><span>ログイン不要</span><span>情報は暗号化して保管</span></div>
+    <div class="assure"><span>約1〜2分で完了</span><span>ログイン不要</span><span>情報は暗号化して保管</span></div>
     ${form.menus.map((m, i) => `
       <section class="card menu-card">
         <div class="mh"><span class="ic">${menuIcon(m.name)}</span><h2 style="margin:0">${esc(m.name)}</h2></div><div class="desc">${esc(m.description || "")}</div>
@@ -331,8 +332,8 @@ function home() {
 function start(mi, visit) {
   S = fresh(); S.menu = form.menus[mi]; S.visit = visit;
   const secs = S.menu.content.sections;
-  const pairs = []; for (let i = 0; i < secs.length; i += 2) pairs.push(secs.slice(i, i + 2));
-  S.steps = [{ k: "info" }, { k: "counsel" }, ...pairs.map(p => ({ k: "sections", secs: p })), { k: "sign" }];
+  // ご確認事項は1画面にまとめ、同意も1回で済むようにする（お客様の負担を減らすため）
+  S.steps = [{ k: "info" }, { k: "counsel" }, ...(secs.length ? [{ k: "sections", secs }] : []), { k: "sign" }];
   go(0, true);
 }
 
@@ -374,9 +375,7 @@ function errHtml(k) { return S.errors[k] ? `<div class="err" role="alert">${esc(
 
 function stepInfo() {
   const c = S.menu.content, cu = S.customer;
-  let h = `<section class="card important"><h2>特に大切な3つのこと</h2><ol>${c.highlights.map(x => `<li>${esc(x)}</li>`).join("")}</ol>
-    <div class="help" style="margin:14px 0 0">詳しくは、このあとのご確認事項でご説明します。</div></section>
-    <h2 style="margin-top:28px">お客様情報</h2>
+  let h = `<h2>お客様情報</h2>
     <div class="field"><label class="l" for="name">お名前<span class="req">必須</span></label>
       <input id="name" type="text" autocomplete="name" maxlength="50" placeholder="例）山田 花子" value="${esc(cu.name)}">${errHtml("name")}</div>`;
   if (S.visit === "first") {
@@ -384,13 +383,8 @@ function stepInfo() {
         <input id="kana" type="text" maxlength="50" placeholder="例）ヤマダ ハナコ" value="${esc(cu.name_kana)}">${errHtml("kana")}</div>
       <div class="field"><label class="l" for="phone">携帯番号<span class="req">必須</span></label>
         <input id="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="13" placeholder="例）09012345678" value="${esc(cu.phone)}">${errHtml("phone")}</div>
-      <div class="field"><label class="l" for="postal">郵便番号<span class="opt">任意</span></label>
-        <input id="postal" type="tel" inputmode="numeric" autocomplete="postal-code" maxlength="8" placeholder="例）5530003" value="${esc(cu.postal_code)}" style="max-width:200px">
-        <div class="help">商品をご購入の際のお届けに使います。</div>${errHtml("postal")}</div>
       <div class="field"><label class="l" for="addr">ご住所<span class="opt">任意</span></label>
         <input id="addr" type="text" autocomplete="street-address" maxlength="120" placeholder="例）大阪市福島区福島1-2-3" value="${esc(cu.address)}">${errHtml("addr")}</div>
-      <div class="field"><span class="l" style="display:block;font-size:14px;margin-bottom:6px">特に重視したいこと<span class="opt">任意・複数可</span></span>
-        <div class="chips">${c.priorities.map(p => `<button type="button" class="chip" data-pri="${esc(p)}" aria-pressed="${cu.priorities.includes(p)}">${esc(p)}</button>`).join("")}</div></div>
       <div class="field"><span class="l" style="display:block;font-size:14px;margin-bottom:6px">ご来店のきっかけ<span class="req">必須</span></span>
         <div class="chips">${c.sources.map(p => `<button type="button" class="chip" data-src="${esc(p)}" aria-pressed="${cu.source === p}">${esc(p)}</button>`).join("")}</div>${errHtml("src")}</div>`;
   } else {
@@ -439,9 +433,13 @@ function stepCounsel() {
 }
 
 function stepSections(secs) {
-  return secs.map(s => `<section class="card section"><h2>${esc(s.title)}</h2><ul>${s.items.map(i => `<li>${esc(i)}</li>`).join("")}</ul>
-    ${s.policy_link ? `<p style="margin:-4px 0 14px;font-size:13px"><a href="${privacyUrl()}" target="_blank" rel="noopener" style="color:var(--ink)">プライバシーポリシーを読む（別画面）</a></p>` : ""}
-    <button type="button" class="agree" role="checkbox" aria-checked="${!!S.agreements[s.id]}" data-agree="${esc(s.id)}"><span class="box"></span><span>内容を確認し、同意します</span></button>${errHtml("a_" + s.id)}</section>`).join("");
+  const hl = S.menu.content.highlights || [], all = secs.every(s => S.agreements[s.id]);
+  return `<h2>ご確認事項</h2>
+    ${hl.length ? `<section class="card important"><h2>特に大切なこと</h2><ol>${hl.map(x => `<li>${esc(x)}</li>`).join("")}</ol></section>` : ""}
+    <p class="lead" style="margin-top:18px">詳しい内容は、タップすると開きます。</p>
+    ${secs.map(s => `<details class="card section sec-d"><summary>${esc(s.title)}</summary><ul>${s.items.map(i => `<li>${esc(i)}</li>`).join("")}</ul>
+      ${s.policy_link ? `<p style="margin:-4px 0 4px;font-size:13px"><a href="${privacyUrl()}" target="_blank" rel="noopener" style="color:var(--ink)">プライバシーポリシーを読む（別画面）</a></p>` : ""}</details>`).join("")}
+    <section class="card"><button type="button" class="agree" role="checkbox" aria-checked="${all}" data-agreeall><span class="box"></span><span>上記すべての内容を確認し、同意します</span></button>${errHtml("a_all")}</section>`;
 }
 
 function stepSign() {
@@ -487,6 +485,12 @@ function bind(st) {
   });
   on("[data-text]", "input", e => S.counseling[e.target.dataset.text] = e.target.value);
   on("input", "input", e => { const er = e.target.parentElement.querySelector(".err"); if (er) er.remove(); });
+  on("[data-agreeall]", "click", e => {
+    const v = !S.menu.content.sections.every(s => S.agreements[s.id]);
+    S.menu.content.sections.forEach(s => S.agreements[s.id] = v);
+    e.currentTarget.setAttribute("aria-checked", v);
+    const er = e.currentTarget.nextElementSibling; if (er && er.classList.contains("err")) er.remove();
+  });
   on("[data-agree]", "click", e => {
     const id = e.currentTarget.dataset.agree; S.agreements[id] = !S.agreements[id];
     e.currentTarget.setAttribute("aria-checked", S.agreements[id]);
@@ -576,8 +580,6 @@ function validate(st) {
     if (S.visit === "first") {
       if (!(cu.name_kana || "").trim()) e.kana = "フリガナをご入力ください。";
       if (!/^0\d{9,10}$/.test((cu.phone || "").replace(/\D/g, ""))) e.phone = "携帯番号を数字でご入力ください（例：09012345678）。";
-      const pc = (cu.postal_code || "").replace(/\D/g, "");
-      if (pc && pc.length !== 7) e.postal = "郵便番号は7桁の数字でご入力ください（例：5530003）。";
       if ((S.menu.content.sources || []).length && !cu.source) e.src = "ご来店のきっかけをお選びください。";
     } else if (!/^0\d{9,10}$/.test((cu.phone || "").replace(/\D/g, ""))) e.phone = "携帯番号を数字でご入力ください（例：09012345678）。";
   }
@@ -585,7 +587,7 @@ function validate(st) {
     const a = S.counseling[q.id];
     if (q.required && (a == null || a === "" || (Array.isArray(a) && !a.length))) e["q_" + q.id] = "いずれかをお選びください。";
   });
-  if (st.k === "sections") st.secs.forEach(s => { if (!S.agreements[s.id]) e["a_" + s.id] = "内容をご確認のうえ、チェックをお願いします。"; });
+  if (st.k === "sections" && !st.secs.every(s => S.agreements[s.id])) e.a_all = "内容をご確認のうえ、チェックをお願いします。";
   if (st.k === "sign" && !sigDirty) e.sig = "ご署名をお願いします。";
   return e;
 }
@@ -610,7 +612,7 @@ async function submit() {
   const cu = S.customer, sig = exportSig();
   const customer = S.visit === "first"
     ? { name: cu.name.trim(), name_kana: cu.name_kana.trim(), phone: cu.phone.replace(/\D/g, ""), priorities: cu.priorities, source: cu.source || null,
-        postal_code: (cu.postal_code || "").replace(/\D/g, "") || null, address: (cu.address || "").trim() || null }
+        postal_code: null, address: (cu.address || "").trim() || null }
     : { name: cu.name.trim(), phone: (cu.phone || "").replace(/\D/g, "") };
   const counseling = {}; qsFor().forEach(q => {
     if (S.counseling[q.id] != null) counseling[q.id] = S.counseling[q.id];
