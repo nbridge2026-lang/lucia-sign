@@ -317,7 +317,7 @@ function home() {
   app.innerHTML = brandHead() + `
     <h1>施術同意書</h1>
     <p class="lead">安心して施術をお受けいただくために、内容をご確認のうえご署名をお願いいたします。</p>
-    <div class="assure"><span>約1〜2分で完了</span><span>ログイン不要</span><span>情報は暗号化して保管</span></div>
+    <div class="assure"><span>約${form.menus.some(m => (m.content.counseling || []).length > 12) ? "2〜3" : "1〜2"}分で完了</span><span>ログイン不要</span><span>情報は暗号化して保管</span></div>
     ${form.menus.map((m, i) => `
       <section class="card menu-card">
         <div class="mh"><span class="ic">${menuIcon(m.name)}</span><h2 style="margin:0">${esc(m.name)}</h2></div><div class="desc">${esc(m.description || "")}</div>
