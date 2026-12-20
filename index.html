@@ -317,7 +317,7 @@ function home() {
   app.innerHTML = brandHead() + `
     <h1>施術同意書</h1>
     <p class="lead">安心して施術をお受けいただくために、内容をご確認のうえご署名をお願いいたします。</p>
-    <div class="assure"><span>約${form.menus.some(m => (m.content.counseling || []).length > 12) ? "2〜3" : "1〜2"}分で完了</span><span>ログイン不要</span><span>情報は暗号化して保管</span></div>
+    <div class="assure"><span>${form.menus.some(m => (m.content.counseling || []).length > 12) ? "約2〜3分" : "30秒〜1分"}で完了</span><span>ログイン不要</span><span>情報は暗号化して保管</span></div>
     ${form.menus.map((m, i) => `
       <section class="card menu-card">
         <div class="mh"><span class="ic">${menuIcon(m.name)}</span><h2 style="margin:0">${esc(m.name)}</h2></div><div class="desc">${esc(m.description || "")}</div>
@@ -352,7 +352,8 @@ backBtn.onclick = () => history.back();
 nextBtn.onclick = () => next();
 
 /* ===== 各ステップ ===== */
-const qsFor = () => S.menu.content.counseling.filter(q => (q.when === "both" || q.when === S.visit) && (!q.stores || q.stores.includes(form.store)));
+const qsFor = () => S.menu.content.counseling.filter(q => (q.when === "both" || q.when === S.visit) && (!q.stores || q.stores.includes(form.store))
+  && !(S.customer.route && (q.skip_routes || []).includes(S.customer.route)));
 
 function render() {
   const st = S.steps[S.step], total = S.steps.length;
@@ -375,19 +376,22 @@ function errHtml(k) { return S.errors[k] ? `<div class="err" role="alert">${esc(
 
 function stepInfo() {
   const c = S.menu.content, cu = S.customer;
-  let h = `<h2>お客様情報</h2>
-    <div class="field"><label class="l" for="name">お名前<span class="req">必須</span></label>
+  let h = `<h2>お客様情報</h2>`;
+  // ホットペッパーで予約・事前カウンセリング回答済みの方は、お名前だけで進める（同じことを二度書かせないため）
+  if (S.visit === "first") h += `<div class="field"><span class="l" style="display:block;font-size:14px;margin-bottom:6px">ホットペッパーでご予約され、事前のカウンセリングにご回答いただきましたか？<span class="req">必須</span></span>
+      <div class="chips"><button type="button" class="chip" data-route="hpb" aria-pressed="${cu.route === "hpb"}">はい</button>
+      <button type="button" class="chip" data-route="other" aria-pressed="${cu.route === "other"}">いいえ（Instagram・ご紹介・お電話など）</button></div>${errHtml("route")}</div>`;
+  if (S.visit === "first" && !cu.route) return h;
+  h += `<div class="field"><label class="l" for="name">お名前<span class="req">必須</span></label>
       <input id="name" type="text" autocomplete="name" maxlength="50" placeholder="例）山田 花子" value="${esc(cu.name)}">${errHtml("name")}</div>`;
-  if (S.visit === "first") {
+  if (S.visit === "first" && cu.route === "other") {
     h += `<div class="field"><label class="l" for="kana">フリガナ<span class="req">必須</span></label>
         <input id="kana" type="text" maxlength="50" placeholder="例）ヤマダ ハナコ" value="${esc(cu.name_kana)}">${errHtml("kana")}</div>
       <div class="field"><label class="l" for="phone">携帯番号<span class="req">必須</span></label>
         <input id="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="13" placeholder="例）09012345678" value="${esc(cu.phone)}">${errHtml("phone")}</div>
-      <div class="field"><label class="l" for="addr">ご住所<span class="opt">任意</span></label>
-        <input id="addr" type="text" autocomplete="street-address" maxlength="120" placeholder="例）大阪市福島区福島1-2-3" value="${esc(cu.address)}">${errHtml("addr")}</div>
       <div class="field"><span class="l" style="display:block;font-size:14px;margin-bottom:6px">ご来店のきっかけ<span class="req">必須</span></span>
         <div class="chips">${c.sources.map(p => `<button type="button" class="chip" data-src="${esc(p)}" aria-pressed="${cu.source === p}">${esc(p)}</button>`).join("")}</div>${errHtml("src")}</div>`;
-  } else {
+  } else if (S.visit !== "first") {
     h += `<div class="field"><label class="l" for="phone">携帯番号<span class="req">必須</span></label>
         <input id="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="13" placeholder="例）09012345678" value="${esc(cu.phone)}">
         <div class="help">前回のカルテと照合するために使用します。</div>${errHtml("phone")}</div>`;
@@ -466,6 +470,10 @@ function bind(st) {
     const p = e.currentTarget.dataset.pri, i = cu.priorities.indexOf(p);
     i < 0 ? cu.priorities.push(p) : cu.priorities.splice(i, 1);
     e.currentTarget.setAttribute("aria-pressed", i < 0);
+  });
+  on("[data-route]", "click", e => {
+    cu.route = e.currentTarget.dataset.route; delete S.errors.route;
+    const y = window.scrollY; render(); window.scrollTo(0, y);
   });
   on("[data-src]", "click", e => {
     cu.source = cu.source === e.currentTarget.dataset.src ? undefined : e.currentTarget.dataset.src;
@@ -576,8 +584,9 @@ function exportSig() {
 function validate(st) {
   const e = {}, cu = S.customer;
   if (st.k === "info") {
+    if (S.visit === "first" && !cu.route) { e.route = "どちらかをお選びください。"; return e; }
     if (!(cu.name || "").trim()) e.name = "お名前をご入力ください。";
-    if (S.visit === "first") {
+    if (S.visit === "first" && cu.route === "other") {
       if (!(cu.name_kana || "").trim()) e.kana = "フリガナをご入力ください。";
       if (!/^0\d{9,10}$/.test((cu.phone || "").replace(/\D/g, ""))) e.phone = "携帯番号を数字でご入力ください（例：09012345678）。";
       if ((S.menu.content.sources || []).length && !cu.source) e.src = "ご来店のきっかけをお選びください。";
@@ -610,9 +619,10 @@ function showSignError(msg) {
 
 async function submit() {
   const cu = S.customer, sig = exportSig();
-  const customer = S.visit === "first"
-    ? { name: cu.name.trim(), name_kana: cu.name_kana.trim(), phone: cu.phone.replace(/\D/g, ""), priorities: cu.priorities, source: cu.source || null,
-        postal_code: null, address: (cu.address || "").trim() || null }
+  const customer = S.visit === "first" && cu.route === "hpb" ? { name: cu.name.trim(), route: "hpb" }
+    : S.visit === "first"
+    ? { route: "other", name: cu.name.trim(), name_kana: cu.name_kana.trim(), phone: cu.phone.replace(/\D/g, ""), priorities: cu.priorities, source: cu.source || null,
+        postal_code: null, address: null }
     : { name: cu.name.trim(), phone: (cu.phone || "").replace(/\D/g, "") };
   const counseling = {}; qsFor().forEach(q => {
     if (S.counseling[q.id] != null) counseling[q.id] = S.counseling[q.id];
