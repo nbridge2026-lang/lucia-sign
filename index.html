@@ -590,7 +590,7 @@ function validate(st) {
       if (!(cu.name_kana || "").trim()) e.kana = "フリガナをご入力ください。";
       if (!/^0\d{9,10}$/.test((cu.phone || "").replace(/\D/g, ""))) e.phone = "携帯番号を数字でご入力ください（例：09012345678）。";
       if ((S.menu.content.sources || []).length && !cu.source) e.src = "ご来店のきっかけをお選びください。";
-    } else if (!/^0\d{9,10}$/.test((cu.phone || "").replace(/\D/g, ""))) e.phone = "携帯番号を数字でご入力ください（例：09012345678）。";
+    } else if (S.visit !== "first" && !/^0\d{9,10}$/.test((cu.phone || "").replace(/\D/g, ""))) e.phone = "携帯番号を数字でご入力ください（例：09012345678）。";
   }
   if (st.k === "counsel") qsFor().forEach(q => {
     const a = S.counseling[q.id];
